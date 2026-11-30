@@ -1,6 +1,8 @@
 """
 Módulo do formulário de cadastro de novo lote.
 
+Os botões "Salvar Lote" e "Cancelar" ainda não têm ação (``command=None``).
+
 Métodos públicos:
     - get_values_from_frame(): Coleta os valores e retorna um BatchDTO.
     - clear_fields(): Limpa todos os campos de entrada.
@@ -25,11 +27,13 @@ class NewBatchFrame(CTkFrame):
         self._setup_ui()
 
     def _setup_ui(self):
+        """Configura layout, cria widgets e posiciona na tela."""
         self._configure_layout()
         self._build_widgets()
         self._layout_widgets()
 
     def _configure_layout(self):
+        """Define dimensões, cores e borda do frame."""
         self.configure(
             width=600,
             height=210,
@@ -40,6 +44,7 @@ class NewBatchFrame(CTkFrame):
         )
     
     def _build_widgets(self):
+        """Cria labels, campos de entrada e botões."""
         self._title_new_batch = CTkLabel(
             self,
             text="NOVO LOTE",
@@ -136,6 +141,7 @@ class NewBatchFrame(CTkFrame):
             border_color=COLORS.bordas,
         )
     def _layout_widgets(self):
+        """Posiciona os widgets na tela."""
         self._title_new_batch.place(x=10, y=4, anchor="nw")
         self._title_new_batch.pack_propagate(False)
 
@@ -196,7 +202,7 @@ class NewBatchFrame(CTkFrame):
         )
 
     def clear_fields(self) -> None:
-        """Limpa o conteúdo de todos os campos de entrada."""
+        """Limpa os campos editáveis e restaura o texto padrão dos campos bloqueados."""
         for form_field in (
             self._field_batch,
             self._field_code_chb,

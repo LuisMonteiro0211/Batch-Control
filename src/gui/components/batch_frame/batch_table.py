@@ -1,7 +1,8 @@
 """
 Módulo da tabela de lotes.
 
-Exibe uma lista rolável de lotes com cabeçalho de colunas.
+Exibe o cabeçalho de colunas da tabela de lotes. Ainda não há
+preenchimento de linhas.
 """
 
 from customtkinter import CTkFrame, CTkImage
@@ -12,7 +13,7 @@ from src.helpers.image_helper import icon_button
 
 class BatchTable(ScrollbarFrame):
     """
-    Tabela rolável de lotes.
+    Tabela de lotes (somente cabeçalho por enquanto).
 
     Args:
         master: Widget pai.
@@ -23,11 +24,13 @@ class BatchTable(ScrollbarFrame):
         self._setup_ui()
 
     def _setup_ui(self):
+        """Cria e posiciona o cabeçalho e carrega o ícone de mensagem."""
         self._create_header_frame()
         self._layout_table_header()
         self._icon_check: CTkImage = icon_button("check.png", size=(16, 16))
 
     def _create_header_frame(self):
+        """Cria a linha de cabeçalho com os títulos das colunas."""
         self._header_frame = CTkFrame(
             self,
             width=681,
@@ -48,6 +51,7 @@ class BatchTable(ScrollbarFrame):
 
 
     def _layout_table_header(self):
+        """Posiciona os labels do cabeçalho."""
         self._header_frame.pack(side="top", fill="x")
         self._header_frame.pack_propagate(False)
 
@@ -73,6 +77,12 @@ class BatchTable(ScrollbarFrame):
         self._label_status.pack_propagate(False)
 
     def initialization(self):
+        """
+        Exibe a mensagem de tabela vazia.
+
+        Chama ``initialization_message``, que não existe mais em
+        ScrollbarFrame (hoje o método equivalente é ``message``).
+        """
         self.initialization_message(
             message="Nenhum alerta disponível",
             icon=self._icon_check

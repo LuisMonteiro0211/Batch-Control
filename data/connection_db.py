@@ -1,19 +1,21 @@
 """
-Módulo de conexão com o banco de dados.
+Módulo de conexão com o banco de dados SQLite.
+
+Os arquivos de banco ficam no diretório ``data/`` e são resolvidos por
+``src.paths.data_path``; basta informar o nome do arquivo.
 
 Uso recomendado:
->>> from connection_db import get_connection
-
->>> with get_connection("database.db") as cursor:
-...     cursor.execute("SELECT * FROM users")
-    users = cursor.fetchall()
-
-print(users)
+    >>> from data.connection_db import get_connection
+    >>> with get_connection("test_batch_control.db") as cursor:
+    ...     cursor.execute("SELECT * FROM produtos")
+    ...     produtos = cursor.fetchall()
 
 Observações:
-    - O cursor é um objeto que permite executar comandos SQL no banco de dados.
-    - O cursor é um objeto que permite fazer fetch dos resultados da consulta.
-    - O cursor é um objeto que permite fechar a conexão com o banco de dados.
+    - Cada uso abre uma conexão nova e a fecha ao sair do bloco ``with``.
+    - Ao sair sem erro é feito ``commit``; se ocorrer qualquer exceção é
+      feito ``rollback`` e a exceção é relançada para o chamador.
+    - ``PRAGMA foreign_keys`` não é ativado, então as chaves estrangeiras
+      declaradas no schema não são verificadas pelo SQLite.
 """
 
 from sqlite3 import connect, DatabaseError
@@ -24,23 +26,20 @@ from src.paths import data_path
 @contextmanager
 def get_connection(database_name: str):
     """
-    Função para obter uma conexão com o banco de dados.
+    Abre uma conexão com o banco e fornece um cursor dentro de um bloco ``with``.
+
+    Faz ``commit`` ao final do bloco, ``rollback`` se o bloco lançar
+    qualquer exceção (que é relançada) e sempre fecha cursor e conexão.
 
     Args:
-        database_name: Nome do banco de dados.
+        database_name: Nome do arquivo do banco dentro de ``data/``
+            (ex.: ``"test_batch_control.db"``).
 
-    Returns:
-        cursor: Cursor para executar comandos SQL no banco de dados.
+    Yields:
+        sqlite3.Cursor: Cursor para executar comandos SQL.
 
     Raises:
-        DatabaseError: Erro ao conectar ao banco de dados.
-
-    Exemplo de uso:
-    >>> with get_connection("database.db") as cursor:
-    ...     cursor.execute("SELECT * FROM users")
-    ...     users = cursor.fetchall()
-    ...
-    >>> print(users)
+        DatabaseError: Se não for possível abrir a conexão.
     """
     path_db = data_path(database_name)
     cursor = None
@@ -57,7 +56,7 @@ def get_connection(database_name: str):
         connection.commit()
 
     except Exception as e:
-        "No caso de um erro inesperado, o rollback é feito para desfazer as alterações feitas no banco de dados e o raise é usado para relançar o erro para ser tratado pelo chamador."
+        # Desfaz as alterações da transação e relança o erro para o chamador tratar.
         connection.rollback()
         raise
 

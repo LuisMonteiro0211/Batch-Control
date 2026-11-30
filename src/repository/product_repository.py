@@ -1,24 +1,20 @@
 """
-Módulo que representa o repositório de produtos.
+Módulo do repositório de produtos (acesso ao SQLite).
+
+Escreve na tabela ``produtos`` e lê das views ``products_information``,
+``products_card`` e ``saldo_produto``. Erros do SQLite são traduzidos para
+as exceções de ``src.exceptions``.
 
 Uso recomendado:
->>> from product_repository import ProductRepository
-
->>> product_repository = ProductRepository("database.db")
-
->>> product_repository.create(Product(nome_produto="Produto 1", empresa="Empresa 1", saldo_min=100, cod_sku=123456, consumo_mensal=1000))
-
->>> product_repository.get_all()
-
->>> product_repository.get_by_id(1)
-
->>> product_repository.get_by_cod_sku(123456)
-
->>> product_repository.get_by_nome_produto("Produto 1")
-
->>> product_repository.update(1, [("nome_produto", "Produto 2")])
-
->>> product_repository.delete(1)
+    >>> from src.repository.product_repository import ProductRepository
+    >>> repo = ProductRepository("test_batch_control.db")
+    >>> repo.create(Product(nome_produto="PRODUTO 1", empresa="EMPRESA 1",
+    ...                     saldo_min=100, cod_sku=123456, consumo_mensal=1000))
+    >>> repo.get_by_id(1)
+    >>> repo.get_by_cod_sku(123456)
+    >>> repo.get_product_cards_by_name("PROD")
+    >>> repo.update(1, [("nome_produto", "PRODUTO 2")])
+    >>> repo.delete(1)
 """
 
 from sqlite3 import DatabaseError, IntegrityError
@@ -39,26 +35,30 @@ from src.repository.types_repository import FullProductData, ProductCardDict
 @final
 class ProductRepository (Entity):
     """
-    Classe que representa o repositório de produtos.
+    Repositório de produtos que implementa a interface Entity.
+
+    Cada método abre a própria conexão via ``get_connection``.
 
     Args:
-        database_name: Nome do banco de dados.
-
-    Returns:
-        None
+        database_name: Nome do arquivo do banco em ``data/``.
     """
     def __init__(self, database_name: str) -> None:
         self._database_name = database_name
 
     def create(self, entity: Product) -> Optional[int]:
         """
-        Cria um novo produto no banco de dados.
+        Insere um novo produto na tabela ``produtos``.
 
         Args:
             entity: Produto a ser criado.
 
         Returns:
-            ID do produto criado ou None se o produto não foi criado.
+            ID (``lastrowid``) do produto criado, ou None se o SQLite não o informar.
+
+        Raises:
+            DuplicateSkuError: Se o SQLite acusar violação de integridade
+                (ex.: ``cod_sku`` repetido).
+            DatabaseOperationError: Em qualquer outro erro do banco.
         """
         try:
             with get_connection(self._database_name) as cursor:
@@ -75,14 +75,25 @@ class ProductRepository (Entity):
 
     def update(self, id: int, list_to_update: List[Tuple[str, Any]]) -> Optional[int]:
         """
-        Atualiza um produto no banco de dados.
+        Atualiza colunas de um produto na tabela ``produtos``.
+
+        O nome da coluna é interpolado na query (só o valor é parametrizado),
+        portanto deve vir de uma lista controlada, como a de ``diff_product_dto``.
+
+        Observação: o ``return`` está dentro do laço, então hoje apenas o
+        primeiro par da lista é aplicado antes do retorno.
 
         Args:
             id: ID do produto a ser atualizado.
-            list_to_update: Lista de tuplas contendo o nome do campo e o valor a ser atualizado (ex: [("nome_produto", "Novo nome"), ("empresa", "Nova empresa")]).
+            list_to_update: Pares (coluna, valor), ex.: [("nome_produto", "Novo nome"), ("empresa", "Nova empresa")].
 
         Returns:
-            Optional[int]: quantidade de linhas afetadas.
+            Optional[int]: Quantidade de linhas afetadas (0 se o ID não existir).
+
+        Raises:
+            NoChangesError: Se a lista estiver vazia.
+            DuplicateSkuError: Em violação de integridade (recebe o valor que a causou).
+            DatabaseOperationError: Em qualquer outro erro do banco.
         """
 
         if not list_to_update:
@@ -105,13 +116,16 @@ class ProductRepository (Entity):
 
     def delete(self, id: int) -> Optional[int]:
         """
-        Deleta um produto no banco de dados.
+        Remove um produto da tabela ``produtos``.
 
         Args:
-            id: ID do produto a ser deletado.
+            id: ID do produto a ser removido.
 
         Returns:
-            Optional[int]: quantidade de linhas afetadas.
+            Optional[int]: Quantidade de linhas afetadas (0 se o ID não existir).
+
+        Raises:
+            DatabaseOperationError: Em erro do banco.
         """
         try:
             with get_connection(self._database_name) as cursor:
@@ -126,13 +140,14 @@ class ProductRepository (Entity):
 
     def get_all(self) -> List[FullProductData]:
         """
-        Obtém todos os produtos do banco de dados.
-
-        Args:
-            None
+        Obtém todos os produtos da view ``products_information``.
 
         Returns:
-            List[FullProductData]: Lista de produtos como objetos FullProductData.
+            List[FullProductData]: Lista de produtos.
+
+        Raises:
+            ProductNotFoundError: Se a consulta não retornar nenhuma linha.
+            DatabaseOperationError: Em erro do banco.
         """
 
         try:
@@ -151,13 +166,17 @@ class ProductRepository (Entity):
 
     def get_by_cod_sku(self, cod_sku: int) -> Optional[FullProductData]:
         """
-        Obtém um produto pelo código SKU.
+        Obtém um produto da view ``products_information`` pelo código SKU.
 
         Args:
             cod_sku: Código SKU do produto a ser obtido.
 
         Returns:
-            Optional[FullProductData]: Produto encontrado como objeto FullProductData ou None se não houver produto correspondente.
+            Optional[FullProductData]: Produto encontrado.
+
+        Raises:
+            ProductNotFoundError: Se não houver produto com o código informado.
+            DatabaseOperationError: Em erro do banco.
         """
 
         try:
@@ -177,13 +196,18 @@ class ProductRepository (Entity):
 
     def get_product_cards_by_name (self, name_product: str) -> Optional[List[ProductCardDict]]:
         """
-        Obtém informações para poder montar os cards de produtos com o nome informado e que estão ativos.
+        Obtém os cards dos produtos ativos cujo nome contém o texto informado.
+
+        A busca usa ``LIKE '%texto%'`` na view ``products_card`` com ``ativo = 1``.
 
         Args:
-            name_product: Nome do produto a ser buscado.
+            name_product: Nome (ou parte dele) do produto a ser buscado.
 
         Returns:
-            Optional[List[ProductCardDict]]: Lista com as informações dos cards correspondentes aos nomes informados ou None se não houver produtos com o nome informado.
+            Optional[List[ProductCardDict]]: Cards encontrados, ou None se não houver resultado.
+
+        Raises:
+            DatabaseOperationError: Em erro do banco.
         """
 
         try:
@@ -206,14 +230,16 @@ class ProductRepository (Entity):
 
     def get_all_product_cards_by_name(self, name_product: str) -> Optional[List[ProductCardDict]]:
         """
-
-        Obtém as informações para poder montar os cards de produtos com o nome informado
+        Obtém os cards de todos os produtos (ativos e bloqueados) cujo nome contém o texto.
 
         Args:
-            name_product: Nome do produto a ser buscado.
+            name_product: Nome (ou parte dele) do produto a ser buscado.
 
         Returns:
-            Optional[List[ProductCardDict]]: Lista com as informações dos cards correspondentes aos nomes informados ou None se não houver produtos com o nome informado.
+            Optional[List[ProductCardDict]]: Cards encontrados, ou None se não houver resultado.
+
+        Raises:
+            DatabaseOperationError: Em erro do banco.
         """
         try:
             with get_connection(self._database_name) as cursor:
@@ -234,13 +260,17 @@ class ProductRepository (Entity):
 
     def get_active_product_cards_lower_minimum_balance(self) -> Optional[List[ProductCardDict]]:
         """
-        Obtém as informações para os cards de produtos com saldo inferior ao saldo mínimo e que estão ativos.
+        Obtém os cards dos produtos ativos com saldo até 1,5x o saldo mínimo.
 
-        Args:
-            None
+        O filtro ``saldo_atual <= saldo_min * 1.5`` cobre as faixas CRÍTICO e
+        ALERTA de ``sort_level``. Produtos sem lote (``saldo_atual`` NULL) não
+        entram, pois a comparação com NULL não é verdadeira no SQLite.
 
         Returns:
-            Optional[List[ProductCardDict]]: Lista com as informações dos cards correspondentes aos produtos com saldo inferior ao saldo mínimo ou None se não houver produtos com saldo inferior ao saldo mínimo.
+            Optional[List[ProductCardDict]]: Cards encontrados, ou None se não houver resultado.
+
+        Raises:
+            DatabaseOperationError: Em erro do banco.
         """
 
         try:
@@ -261,13 +291,17 @@ class ProductRepository (Entity):
 ## Funções auxiliares da aplicação
     def get_by_id(self, id: int) -> Optional[FullProductData]:
         """
-        Obtém um produto pelo ID.
+        Obtém um produto da view ``products_information`` pelo ID.
 
         Args:
             id: ID do produto a ser obtido.
 
         Returns:
-            Optional[FullProductData]: Produto encontrado como objeto FullProductData ou None se não houver produto correspondente.
+            Optional[FullProductData]: Produto encontrado.
+
+        Raises:
+            ProductNotFoundError: Se não houver produto com o ID na view.
+            DatabaseOperationError: Em erro do banco.
         """
         try:
             with get_connection(self._database_name) as cursor:
@@ -285,7 +319,7 @@ class ProductRepository (Entity):
             
     def sku_exists(self, cod_sku: int) -> bool:
         """
-        Verifica se o código SKU existe no banco de dados.
+        Verifica se o código SKU existe, consultando ``get_by_cod_sku``.
 
         Args:
             cod_sku: Código SKU a ser verificado.
@@ -301,13 +335,19 @@ class ProductRepository (Entity):
 
     def has_balance(self, id: int) -> bool:
         """
-        Verifica se o produto possui saldo ativo.
+        Verifica se o produto possui saldo, consultando a view ``saldo_produto``.
+
+        Considera que há saldo sempre que a view retorna ao menos uma linha
+        para o ID; o valor de ``saldo_atual`` não é verificado.
 
         Args:
             id: ID do produto a ser verificado.
 
         Returns:
-            bool: True se o produto possui saldo ativo, False caso contrário.
+            bool: True se a view retornar alguma linha para o produto, False caso contrário.
+
+        Raises:
+            DatabaseOperationError: Em erro do banco.
         """
         try:
             with get_connection(self._database_name) as cursor:

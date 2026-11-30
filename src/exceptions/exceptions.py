@@ -2,25 +2,31 @@
 Exceções customizadas do Batch-Control.
 
 Hierarquia:
-    BatchControlError          → base de tudo no projeto
-    └── RepositoryError        → camada de dados (repositórios)
-        ├── ProductNotFoundError
-        ├── DuplicateSkuError
-        └── DatabaseOperationError
+    BatchControlError              → base de todas as exceções do projeto
+    ├── NoChangesError             → edição sem alterações
+    ├── ValidationError            → dados inválidos (forms/service)
+    │   ├── InvalidDateError
+    │   └── NoSearchValueError     (declarada, ainda não lançada)
+    ├── RepositoryError            → camada de dados
+    │   ├── ProductNotFoundError
+    │   ├── DuplicateSkuError
+    │   ├── DatabaseOperationError
+    │   ├── DeleteProductError
+    │   └── UpdateProductError
+    ├── ProductHasBalanceError     → regra de negócio de saldo
+    └── BootloaderError            → falha na inicialização
 
-Uso típico no repositório (traduz erro do SQLite → exceção do domínio):
+Uso típico no repositório (traduz o erro do SQLite para o domínio):
     try:
-        cursor.execute(...)
-    except IntegrityError:
+        cursor.execute(query, values)
+    except IntegrityError as e:
         raise DuplicateSkuError(entity.cod_sku) from e
 
-Uso típico no service/GUI (trata de forma amigável):
+Uso típico no controller (exibe a mensagem ao usuário):
     try:
-        repo.create(produto)
+        self._product_service.create_product(product_dto=dto)
     except DuplicateSkuError as e:
-        mostrar_alerta(f"SKU {e.cod_sku} já existe")
-    except RepositoryError:
-        mostrar_alerta("Erro ao salvar no banco")
+        FactoryInteractionWindow.error_window(master=frame, message=str(e))
 """
 
 
@@ -30,12 +36,12 @@ class BatchControlError(Exception):
     pass
 
 class NoChangesError(BatchControlError):
-    """Não há alterações para salvar."""
+    """Não há alterações para salvar em uma edição."""
 
     pass
 
 class ValidationError(BatchControlError):
-    """Dados inválidos antes de chegar ao banco (camada service/GUI)."""
+    """Dados inválidos detectados antes de chegar ao banco (forms/service)."""
 
     pass
 
@@ -46,24 +52,29 @@ class RepositoryError(BatchControlError):
     pass
 
 class DeleteProductError(RepositoryError):
-    """Erro ao deletar produto."""
+    """A exclusão de um produto não retornou resultado do repositório."""
 
     pass
 
 class UpdateProductError(RepositoryError):
-    """Erro ao atualizar produto."""
+    """A atualização de um produto não retornou resultado do repositório."""
 
     pass
 
 
 class ProductNotFoundError(RepositoryError):
-    """Produto não encontrado em uma busca."""
+    """Nenhum produto corresponde à consulta realizada."""
 
     pass
 
 
 class DuplicateSkuError(RepositoryError):
-    """Tentativa de cadastrar um cod_sku que já existe."""
+    """
+    Tentativa de gravar um ``cod_sku`` que já existe.
+
+    Args:
+        cod_sku: Código que causou o conflito; fica disponível em ``self.cod_sku``.
+    """
 
     def __init__(self, cod_sku: int) -> None:
         self.cod_sku = cod_sku
@@ -77,22 +88,22 @@ class DatabaseOperationError(RepositoryError):
 
 
 class InvalidDateError(ValidationError):
-    """Data inválida."""
+    """Data em formato inválido ou posterior à data atual."""
 
     pass
 
 
 class ProductHasBalanceError(BatchControlError):
-    """Produto com saldo não pode ser deletado."""
+    """Operação bloqueada porque o produto possui saldo (ex.: exclusão)."""
 
     pass
 
 class BootloaderError(BatchControlError):
-    """Erro ao carregar a aplicação."""
+    """Falha durante a inicialização da aplicação (Loader)."""
 
     pass
 
 class NoSearchValueError(ValidationError):
-    """Não há valor para buscar."""
+    """Não há valor para buscar. Declarada, mas ainda não é lançada no código."""
 
     pass
