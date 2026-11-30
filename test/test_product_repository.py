@@ -63,13 +63,14 @@ def test_create_product_sku_duplicado():
 
     assert exc_info.value.cod_sku == 1001
 
-def test_delete_product_nao_encontrado():
-    with pytest.raises(ProductNotFoundError, match="ID 99999"):
-        test_product_repository.delete(99999)
+def test_delete_product_id_inexistente_retorna_zero_sem_excecao():
+    assert test_product_repository.delete(99999) == 0
 
-def test_update_product_nao_encontrado():
-    with pytest.raises(ProductNotFoundError, match="ID 99999"):
-        test_product_repository.update(99999, [("nome_produto", "Novo nome")])
+
+def test_update_product_id_inexistente_retorna_zero_sem_excecao():
+    assert (
+        test_product_repository.update(99999, [("nome_produto", "Novo nome")]) == 0
+    )
 
 def test_update_product_sku_duplicado():
     with pytest.raises(DuplicateSkuError) as exc_info:

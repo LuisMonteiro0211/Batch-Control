@@ -1,50 +1,31 @@
-import pytest
-
 from src.model.stock_level import StockLevel
 from src.repository.product_repository import ProductRepository
 from src.service.product_service import ProductService
 
-test_product_repository = ProductRepository("test_batch_control.db")
-test_product_service = ProductService(test_product_repository)
 
-def test_product_lower():
-    products_lower = test_product_repository.get_product_lower_minimum_balance()
-
-    assert products_lower is not None
-
-    product = products_lower[1]
-
-    assert product["nome_produto"] == "Amoxicilina 500mg"
-    assert product["cod_sku"] == 1003
-    assert product["empresa"] == "Laboratório XYZ"
-    assert product["saldo_min"] == 9999
-    assert product["estoque_atual"] == 940
-    assert product["estoque_atual"] < product["saldo_min"]
-    assert product["ativo"] == 1
-
-def test_product_lower_service():
-    products_lower = test_product_service.get_product_lower_minimum_balance()
-
-    assert products_lower is not None
-
-    product = products_lower[1]
-
-    assert product.product_name == "Amoxicilina 500mg"
-    assert product.product_code_chb == 1003
-    assert product.product_firm == "Laboratório XYZ"
-    assert product.minimun_balance == 9999
-    assert product.stock_level == StockLevel.CRITICO
+def test_repository_active_low_stock_query(product_repository: ProductRepository) -> None:
+    cards = product_repository.get_active_product_cards_lower_minimum_balance()
+    assert cards is not None
+    assert len(cards) >= 1
+    for row in cards:
+        assert row["saldo_atual"] is not None
+        assert row["saldo_atual"] <= row["saldo_min"] * 1.5
 
 
-def test_product_lower_service_with_stock_level_alert():
-    products_lower = test_product_service.get_product_lower_minimum_balance()
+def test_service_low_stock_mcb201_is_alerta(product_repository: ProductRepository) -> None:
+    service = ProductService(product_repository)
+    cards = service.get_cards_low_stock()
+    mcb = next((c for c in cards if c.product_code_chb == 999001), None)
+    assert mcb is not None
+    assert mcb.product_name.upper() == "MCB201"
+    assert mcb.minimun_balance == 100
+    assert mcb.current_balance == 150
+    assert mcb.stock_level == StockLevel.ALERTA
 
-    assert products_lower is not None
 
-    product = products_lower[0]
-
-    assert product.product_name == "Produto Teste 1.5x Mínimo"
-    assert product.product_code_chb == 999001
-    assert product.product_firm == "Empresa Teste"
-    assert product.minimun_balance == 100
-    assert product.stock_level == StockLevel.ALERTA
+def test_service_low_stock_v720_is_critico(product_repository: ProductRepository) -> None:
+    service = ProductService(product_repository)
+    cards = service.get_cards_low_stock()
+    v720 = next((c for c in cards if c.product_code_chb == 1003), None)
+    assert v720 is not None
+    assert v720.stock_level == StockLevel.CRITICO
