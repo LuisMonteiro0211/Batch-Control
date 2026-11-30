@@ -1,3 +1,10 @@
+"""
+Pacote de exceções do Batch-Control.
+
+Reexporta as exceções de uso comum. InvalidDateError e NoSearchValueError
+não são reexportadas e devem ser importadas de ``src.exceptions.exceptions``.
+"""
+
 from src.exceptions.exceptions import (
     BatchControlError,
     RepositoryError,

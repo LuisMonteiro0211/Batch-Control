@@ -1,19 +1,21 @@
+"""Tipos (TypedDict) das linhas retornadas pelas consultas do ProductRepository."""
+
 from typing import TypedDict
 
 class FullProductData(TypedDict):
     """
-    Formato de retorno para as consultas de produtos, seguindo o padrão da view de products_information
+    Linha completa de produto, com as colunas da view ``products_information``.
 
     - id_produto: ID do produto
     - nome_produto: Nome do produto
     - empresa: Empresa do produto
     - saldo_min: Saldo mínimo do produto
-    - cod_sku: Código SKU do produto
-    - consumo_mensal: Consumo mensal do produto
-    - ativo: Ativo do produto
-    - data_cadastro: Data de cadastro do produto
-    - data_atualizacao: Data de atualização do produto
-    - saldo_atual: Saldo atual do produto
+    - cod_sku: Código SKU (CHB) do produto
+    - consumo_mensal: Consumo mensal do produto (REAL no banco)
+    - ativo: 1 para ativo, 0 para bloqueado
+    - data_cadastro: Data de cadastro (texto ``AAAA-MM-DD HH:MM:SS``)
+    - data_atualizacao: Data da última atualização (mesmo formato)
+    - saldo_atual: Saldo de um dos lotes do produto
     """
 
 
@@ -31,11 +33,17 @@ class FullProductData(TypedDict):
 
 class ProductCardDict(TypedDict):
     """
-    Formato padrão de resultado para chamadas de construção de cards de produtos
-    Primeiro vem o card e depois todas as informações do produto
+    Dados de uma linha da view ``products_card``, usados para montar os cards.
 
-    
+    Montado posicionalmente por ``row_to_product_card_dict``.
+
+    - id_produto: ID do produto
+    - codigo_sku: Código SKU (CHB); vem da coluna ``cod_sku``
     - nome_produto: Nome do produto
+    - empresa: Empresa do produto
+    - saldo_min: Saldo mínimo do produto
+    - ativo: 1 para ativo, 0 para bloqueado
+    - saldo_atual: Saldo de um dos lotes, ou None se o produto não tem lote
     """
 
     id_produto: int

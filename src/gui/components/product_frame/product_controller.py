@@ -2,13 +2,16 @@
 Módulo do controlador da tela de produtos.
 
 Conecta a interface (ProductFrame) ao ProductService, gerenciando
-criação, edição e exibição de produtos.
+criação, edição, exclusão, busca e exibição de produtos. Os erros das
+camadas inferiores são capturados aqui e exibidos em janelas de interação.
 
 Métodos públicos:
     - edit_product_mode(): Abre o formulário de edição para um produto.
     - show_product_frame(): Posiciona o frame de produtos na janela.
     - hide_product_frame(): Oculta o frame de produtos.
     - get_product_id_to_edit(): Busca um produto pelo ID para edição.
+    - search_product_by_name(): Busca cards por nome respeitando o filtro de bloqueados.
+    - trigger_search_product_by_name(): Atualiza a tabela com o resultado da busca.
 """
 
 from typing import List, Optional
@@ -96,10 +99,19 @@ class ProductController:
                         message=str(e))
 
     def _on_click_delete_product(self, product_id: int) -> None:
-        """Callback do botão deletar no formulário de produto. Deleta um produto."""
+        """
+        Callback do botão de exclusão no formulário de edição.
+
+        Pede confirmação; se confirmada, chama o serviço e, em caso de sucesso,
+        volta ao formulário de novo produto. Erros de banco, produto não
+        encontrado ou produto com saldo são exibidos em janela de erro.
+
+        Args:
+            product_id: ID do produto a ser excluído.
+        """
         if self._product_frame is not None:
 
-            #Chama a Janela de confirmação
+            # Janela de confirmação (bloqueia até o usuário responder)
             action_user = FactoryInteractionWindow.confirm_window(
                 master=self._product_frame,
                 message="Tem certeza que deseja deletar o produto?"
@@ -107,7 +119,6 @@ class ProductController:
 
             if action_user.get_action() == True:
                 try:
-                    #Tenta deletar o produto
                     self._product_service.delete_product(id_produto=product_id)
                     FactoryInteractionWindow.success_window(
                         master=self._product_frame,
@@ -142,9 +153,17 @@ class ProductController:
                 )
 
     def _on_click_save_edit_product(self) -> None:
-        """Callback do botão salvar no formulário de edição. Coleta os valores do frame."""
+        """
+        Callback do botão "Salvar Alterações" do formulário de edição.
+
+        Monta o DTO editado a partir do formulário e o compara com o original.
+        Bloqueia a troca de status se o serviço indicar saldo; sem diferenças,
+        exibe um alerta; caso contrário, pede confirmação, atualiza via serviço,
+        volta ao formulário de novo produto e recarrega os produtos com
+        estoque baixo na tabela.
+        """
         if self._product_frame is not None:
-            raw_data_edit = self._product_frame.get_raw_edit_values()#Coleta os valores do formulário de edição
+            raw_data_edit = self._product_frame.get_raw_edit_values()
             
             if raw_data_edit is None:
                 FactoryInteractionWindow.error_window(
@@ -154,13 +173,13 @@ class ProductController:
                 return
 
             if self._original_product_dto is not None:
-                editing_product_dto = build_edit_product_dto(#Converte os valores do formulário de edição para um DTO
+                editing_product_dto = build_edit_product_dto(
                     raw_data_edit=raw_data_edit,
                     original_product_dto=self._original_product_dto
                 )
 
                 if editing_product_dto.product_status != self._original_product_dto.product_status:
-                    #Se houver tentativa de bloquear um item
+                    # Mudança de status (ativar ou bloquear) só é permitida sem saldo
                     if self._product_service.has_balance(id_produto=self._original_product_dto.id):
                         FactoryInteractionWindow.error_window(
                             master=self._product_frame,
@@ -169,13 +188,13 @@ class ProductController:
                         return
 
                 if editing_product_dto == self._original_product_dto:
-                    #Se os valores do formulário de edição são iguais aos valores do produto original, não há alterações para salvar.
+                    # Nenhuma alteração em relação ao produto original
                     FactoryInteractionWindow.alert_window(
                         master=self._product_frame,
                         message="Não há alterações para salvar."
                     )
                 else:
-                    #Se os valores do formulário de edição são diferentes dos valores do produto original, atualiza o produto.
+                    # Há alterações: pede confirmação antes de atualizar
 
                     action_user = FactoryInteractionWindow.confirm_window(
                         master=self._product_frame,
@@ -220,13 +239,11 @@ class ProductController:
                         )
 
             else:
-                #Se o produto original não foi encontrado, exibe uma mensagem de erro.
+                # Não há produto original registrado para comparar
                 FactoryInteractionWindow.alert_window(
                     master=self._product_frame,
                     message="Produto não encontrado."
                 )
-
-                ##Sair do modo de edição
 
     def get_product_id_to_edit(self, product_id: int) -> Optional[ProductDTO]:
         """
@@ -236,7 +253,8 @@ class ProductController:
             product_id: ID do produto a ser editado.
 
         Returns:
-            ProductDTO do produto encontrado, ou None em caso de erro.
+            ProductDTO do produto encontrado, ou None em caso de erro (já
+            exibido em janela de erro).
         """
         try:
             product = self._product_service.get_product_by_id(id_produto=product_id)
@@ -259,13 +277,16 @@ class ProductController:
         """
         Entra no modo de edição, substituindo o formulário de novo produto.
 
-        Só permite a transição quando o frame está no estado ``new_product``.
+        Busca o produto e o guarda como original da edição; a troca de
+        formulário só acontece quando o frame está no estado ``NEW_PRODUCT``.
+        Observação: o produto buscado é guardado como original antes dessa
+        verificação de estado.
 
         Args:
             product_id: ID do produto selecionado na tabela.
         """
         product_dto = self.get_product_id_to_edit(product_id=product_id)
-        self._original_product_dto = product_dto #Salva o produto no estado antes da edição
+        self._original_product_dto = product_dto # Guarda o produto como estava antes da edição
 
         if self._product_frame is None:
             FactoryInteractionWindow.error_window(
@@ -300,12 +321,14 @@ class ProductController:
 
     def trigger_search_product_by_name(self, search_object: SearchObjectTransfer) -> None:
         """
-        Callback para a factory chamar quando finalizar a busca por nome
+        Callback chamado pelo campo de busca ao concluir uma busca por nome.
+
+        Se houver texto e cards, exibe os cards na tabela. Se texto e cards
+        forem None (campo esvaziado), recarrega os produtos com estoque baixo.
+        Nos demais casos a tabela não é alterada.
 
         Args:
-            list_products_cards: Lista com as informações para montar o card do produto ou None se não houver produtos com o nome informado.
-        Returns:
-            None
+            search_object: Texto buscado e cards encontrados.
         """
 
         self._search_object = search_object
@@ -340,7 +363,7 @@ class ProductController:
             self._status_filter = self._product_frame.get_status_filter()
 
             if self._status_filter:
-                #Caso o filtro seja True para todos os produtos inclusive os bloqueados
+                # Filtro ativo: todos os produtos, inclusive os bloqueados
                 try:
                     product_cards =  self._product_service.get_all_product_cards_by_name(name_product=name_product)
                     if product_cards is not None:
@@ -353,7 +376,7 @@ class ProductController:
                 except ProductNotFoundError as e:
                     self._product_frame.message_table(str(e))
             else:
-                #Caso seja false e queira somente os produtos ativos
+                # Filtro inativo: somente produtos ativos
                 try:
                     product_cards = self._product_service.get_product_cards_by_name(name_product=name_product)
                     if product_cards is not None:

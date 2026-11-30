@@ -41,9 +41,11 @@ class ProductFrame(CTkFrame):
         master: Widget pai.
         on_click_save_product: Callback ao salvar um novo produto.
         on_click_save_edit_product: Callback ao salvar edição de produto.
-        on_click_edit_product: Callback ao clicar em editar na tabela.
-        on_click_delete_product: Callback ao clicar em deletar na tabela.
-        products_to_view: Produtos exibidos na tabela de alertas.
+        search_product_by_name: Função de busca usada pelo campo de busca.
+        trigger_search_product_by_name: Callback que recebe o resultado da busca.
+        on_click_edit_product: Callback ao clicar em "Editar" na tabela (recebe o ID).
+        on_click_delete_product: Callback do botão de exclusão do formulário de edição.
+        products_to_view: Produtos exibidos inicialmente na tabela.
     """
 
     def __init__(
@@ -61,7 +63,7 @@ class ProductFrame(CTkFrame):
         self._products_to_view = products_to_view
         self._status_filter = False
 
-        #Callbacks
+        # Callbacks
         self._on_click_save_product = on_click_save_product
         self._on_click_save_edit_product = on_click_save_edit_product
         self._trigger_search_product_by_name = trigger_search_product_by_name
@@ -85,7 +87,7 @@ class ProductFrame(CTkFrame):
         )
 
     def _build_widgets(self) -> None:
-        """Cria título, formulários, busca e tabela de produtos."""
+        """Cria título, formulário de novo produto, busca, tabela e botão de filtro."""
         self._title_product = CTkLabel(
             self,
             text="Produtos",
@@ -101,7 +103,7 @@ class ProductFrame(CTkFrame):
         )
 
         self._new_product_frame = NewProductFrame(self, on_click_save_product=self._on_click_save_product)
-        self._state_product_frame = ProductFrameState.NEW_PRODUCT #Define o estado inicial do frame como novo produto
+        self._state_product_frame = ProductFrameState.NEW_PRODUCT # Estado inicial: formulário de novo produto
 
         self._product_search_frame = CTkFrame(self,
         width=685,
@@ -186,7 +188,6 @@ class ProductFrame(CTkFrame):
         self._edit_product_frame.place(x=12, y=54, anchor="nw")
         self._edit_product_frame.pack_propagate(False)
         self._state_product_frame = ProductFrameState.EDIT_PRODUCT
-        #Mudo o estado do frame para frame de edição
         self.hide_new_product_frame()
 
     def _cancel_edit_product_frame(self) -> None:
@@ -194,11 +195,10 @@ class ProductFrame(CTkFrame):
         if self._edit_product_frame is not None:
             self.hide_edit_product_frame()
             self._state_product_frame = ProductFrameState.NEW_PRODUCT
-            #Mudo o estado do frame para frame de novo produto
             self.show_new_product()
 
     def show_new_product(self) -> None:
-        """Exibe o formulário de cadastro de novo produto."""
+        """Exibe o formulário de cadastro, destruindo antes o de edição se estiver ativo."""
         if self._edit_product_frame is not None and self._state_product_frame == ProductFrameState.EDIT_PRODUCT:
             self.hide_edit_product_frame()
         self._new_product_frame.place(x=12, y=70, anchor="nw")
@@ -209,7 +209,7 @@ class ProductFrame(CTkFrame):
             self._new_product_frame.place_forget()
 
     def hide_edit_product_frame(self) -> None:
-        """Destroi o formulário de edição ativo."""
+        """Destrói o formulário de edição ativo e volta o estado para NEW_PRODUCT."""
         if self._edit_product_frame is not None:
             self._edit_product_frame.destroy()
             self._edit_product_frame = None
@@ -237,10 +237,13 @@ class ProductFrame(CTkFrame):
 
     def get_raw_new_product_values(self) -> Optional[NewProductRawData]:
         """
-        Coleta os valores do formulário de novo produto ativo.
+        Coleta os valores do formulário de novo produto.
+
+        O formulário é apenas ocultado durante a edição, então os valores são
+        lidos mesmo quando ele não está visível.
 
         Returns:
-            NewProductRawData com os valores digitados, ou None se o formulário de novo produto não estiver ativo.
+            NewProductRawData com os valores digitados, ou None se o formulário não existir.
         """
 
         if self._new_product_frame is not None:
@@ -250,7 +253,10 @@ class ProductFrame(CTkFrame):
 
     def update_products_cards(self, products_to_view: List[ProductCardDTO]) -> None:
         """
-        Atualiza os cards de produtos na tabela.
+        Substitui os cards de produtos exibidos na tabela.
+
+        Args:
+            products_to_view: Cards a exibir.
         """
         self._product_table.update_products_cards(products_to_view)
 

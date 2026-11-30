@@ -1,7 +1,8 @@
 """
 Módulo do frame principal de lotes.
 
-Compõe o formulário de cadastro, busca e tabela de lotes.
+Compõe o formulário de cadastro, busca e tabela de lotes. É apenas
+visual: nenhum callback, service ou repositório de lotes está conectado.
 """
 
 from customtkinter import CTkFrame, CTkLabel
@@ -23,11 +24,13 @@ class BatchFrame(CTkFrame):
         self._setup_ui()
 
     def _setup_ui(self):
+        """Configura layout, cria widgets e posiciona na tela."""
         self._configure_layout()
         self._build_widgets()
         self._layout_widgets()
 
     def _configure_layout(self):
+        """Define dimensões e cores do frame."""
         self.configure(
             width=720,
             height=580,
@@ -36,6 +39,7 @@ class BatchFrame(CTkFrame):
         )
 
     def _build_widgets(self):
+        """Cria título, formulário de novo lote, busca e tabela."""
         self._title_batch = CTkLabel(
             self,
             text="Lotes",
@@ -82,6 +86,7 @@ class BatchFrame(CTkFrame):
         self._batch_table.initialization()
 
     def _layout_widgets(self):
+        """Posiciona os widgets na tela."""
         self._title_batch.place(x=12, y=18, anchor="nw")
         self._title_batch.pack_propagate(False)
         self._subtitle_batch.place(x=12, y=40, anchor="nw")

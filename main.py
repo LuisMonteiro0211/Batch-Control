@@ -1,10 +1,11 @@
 """
-Ponto de entrada da GUI. Execute na raiz do repositório:
+Ponto de entrada da aplicação Batch-Control. Execute na raiz do repositório:
 
     python main.py
 
 O diretório do script fica na frente do sys.path, por isso `import src.*`
-funciona quando este arquivo está na raiz do projeto.
+funciona quando este arquivo está na raiz do projeto. A geração de
+bytecode (``__pycache__``) é desativada antes dos imports do projeto.
 """
 
 import sys
@@ -17,6 +18,13 @@ from src.gui.interaction_window import FactoryInteractionWindow
 
 
 def main() -> None:
+    """
+    Exibe a splash de carregamento e, em seguida, a janela principal.
+
+    A SplashScreen executa o Loader. Se ele falhar com um BatchControlError,
+    apenas uma janela de erro é exibida e a aplicação não é aberta; caso
+    contrário, o AppContext carregado é entregue ao BatchControlApp.
+    """
     splash = SplashScreen()
     splash.mainloop()
 

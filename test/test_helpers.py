@@ -1,9 +1,12 @@
+"""Testes das funções de ``src.helpers.helpers``."""
+
 from src.helpers.helpers import diff_product_dto
 from src.dtos.product_dto import ProductDTO
 import pytest
 from dataclasses import replace
 
 def test_sucess_diff_product_dto():
+    """diff_product_dto retorna (coluna do banco, novo valor) para cada campo editável alterado."""
     original_product_dto: ProductDTO = ProductDTO(
         name="Paracetamol 500mg",
         minimun_balance=100,
