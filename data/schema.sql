@@ -2,10 +2,10 @@ CREATE TABLE produtos (
     id_produto INTEGER PRIMARY KEY,
     nome_produto TEXT NOT NULL,
     empresa TEXT,
-    saldo_min INTEGER DEFAULT 0,
+    saldo_min INTEGER DEFAULT 0 CHECK (saldo_min >= 0),
     cod_sku INTEGER NOT NULL UNIQUE,
-    consumo_mensal REAL DEFAULT 0,
-    ativo INTEGER DEFAULT 1,
+    consumo_mensal REAL DEFAULT 0 CHECK (consumo_mensal >= 0),
+    ativo INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1)),
     data_cadastro TEXT DEFAULT CURRENT_TIMESTAMP,
     data_atualizacao TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -16,8 +16,7 @@ CREATE TABLE lotes (
     nota_fiscal TEXT,
     data_fabricacao TEXT,
     data_validade TEXT,
-    quantidade_entrada INTEGER DEFAULT 0,
-    saldo_atual INTEGER DEFAULT 0,
+    quantidade_entrada INTEGER NOT NULL CHECK (quantidade_entrada > 0),
     data_cadastro TEXT DEFAULT CURRENT_TIMESTAMP,
     data_atualizacao TEXT DEFAULT CURRENT_TIMESTAMP,
 
@@ -26,18 +25,17 @@ CREATE TABLE lotes (
 );
 CREATE TABLE movimentacao (
     id_movimentacao INTEGER PRIMARY KEY,
-    cod_lote INTEGER NOT NULL,
-    cod_produto INTEGER NOT NULL,
-    quantidade INTEGER NOT NULL,
-    tipo_movimentacao TEXT NOT NULL,
+    id_lote INTEGER NOT NULL,
+    quantidade INTEGER NOT NULL CHECK (quantidade > 0),
+    tipo_movimentacao TEXT NOT NULL CHECK (tipo_movimentacao IN ('ENTRADA', 'SAIDA', 'DESCARTE', 'AJUSTE_ENTRADA', 'AJUSTE_SAIDA')),
     observacao TEXT,
     data_criacao TEXT DEFAULT CURRENT_TIMESTAMP,
     data_atualizacao TEXT DEFAULT  CURRENT_TIMESTAMP,
 
-    FOREIGN KEY (cod_produto, cod_lote) REFERENCES lotes(cod_produto, lote)
+    FOREIGN KEY (id_lote) REFERENCES lotes(id_lote)
 );
-CREATE INDEX idx_lotes_cod_produto ON lotes(cod_produto);
-CREATE INDEX idx_movimentacao_cod_lote ON movimentacao(cod_lote);
+CREATE INDEX idx_movimentacao_id_lote ON movimentacao(id_lote);
+
 CREATE TRIGGER trg_produtos_atualizacao
     AFTER UPDATE ON produtos
     FOR EACH ROW
