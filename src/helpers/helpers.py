@@ -49,7 +49,7 @@ def row_to_product_card_dict(row: tuple[Any, ...]) -> ProductCardDict:
     Returns:
         ProductCardDict: Objeto ProductCardDict com os valores da linha.
     """
-    (id_produto, cod_sku, nome_produto, empresa, saldo_min, ativo, saldo_atual) = row
+    (id_produto, cod_sku, nome_produto, empresa, saldo_min, saldo_atual, ativo) = row
 
     return ProductCardDict(
         id_produto=id_produto,
@@ -57,8 +57,8 @@ def row_to_product_card_dict(row: tuple[Any, ...]) -> ProductCardDict:
         nome_produto=nome_produto,
         empresa=empresa,
         saldo_min=saldo_min,
-        ativo=ativo,
-        saldo_atual=saldo_atual
+        saldo_atual=saldo_atual,
+        ativo=ativo
     )
 
 def dict_to_product_dto(product: FullProductData) -> ProductDTO:
