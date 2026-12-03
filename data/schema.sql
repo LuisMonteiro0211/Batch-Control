@@ -13,7 +13,7 @@ CREATE TABLE lotes (
     id_lote INTEGER PRIMARY KEY,
     cod_produto INTEGER NOT NULL,
     lote TEXT NOT NULL,
-    nota_fiscal TEXT,
+    nota_fiscal INTEGER,
     data_fabricacao TEXT,
     data_validade TEXT,
     quantidade_entrada INTEGER NOT NULL CHECK (quantidade_entrada > 0),
