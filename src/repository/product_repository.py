@@ -311,7 +311,7 @@ class ProductRepository (Entity):
         """
         try:
             with get_connection(self._database_name) as cursor:
-                query = "SELECT saldo_produtos FROM saldo_produtos WHERE id_produto = ?"
+                query = "SELECT saldo_produto FROM saldo_produtos WHERE id_produto = ?"
                 values = (id,)
                 cursor.execute(query, values)
                 saldo = cursor.fetchone()
