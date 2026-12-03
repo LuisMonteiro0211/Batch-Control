@@ -245,7 +245,7 @@ class ProductRepository (Entity):
 
         try:
             with get_connection(self._database_name) as cursor:
-                query = "SELECT * FROM products_card WHERE saldo_atual <= saldo_min * 1.5 AND ativo = 1"
+                query = "SELECT * FROM products_card WHERE saldo_produto <= saldo_min * 1.5 AND ativo = 1"
                 cursor.execute(query)
 
                 products = cursor.fetchall()
@@ -311,14 +311,15 @@ class ProductRepository (Entity):
         """
         try:
             with get_connection(self._database_name) as cursor:
-                query = "SELECT * FROM saldo_produto WHERE id_produto = ?"
+                query = "SELECT saldo_produtos FROM saldo_produtos WHERE id_produto = ?"
                 values = (id,)
                 cursor.execute(query, values)
                 saldo = cursor.fetchone()
 
                 if saldo is None:
                     return False
-                return True
+                return saldo[0] > 0
+                #Bool inderatamente (Todo operador de comparação retorna bool)
 
         except DatabaseError as e:
             raise DatabaseOperationError(f"Erro ao verificar se o produto tem saldo: {e}") from e # Erro personalizado para erro de banco de dados
