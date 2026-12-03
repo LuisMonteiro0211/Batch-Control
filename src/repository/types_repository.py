@@ -26,7 +26,7 @@ class FullProductData(TypedDict):
     ativo: bool
     data_cadastro: str
     data_atualizacao: str
-    saldo_atual: int
+    saldo_produto: int
 
 
 class ProductCardDict(TypedDict):
