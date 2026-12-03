@@ -22,5 +22,8 @@ build/
 .coverage
 htmlcov/
 
+# Grafo gerado pelo graphify (recriado com: graphify update .)
+graphify-out/
+
 # Documentos locais (PDFs de auditoria/planejamento)
 *.pdf
