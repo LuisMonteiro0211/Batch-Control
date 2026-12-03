@@ -44,6 +44,7 @@ CREATE TRIGGER trg_produtos_atualizacao
         SET data_atualizacao = CURRENT_TIMESTAMP
         WHERE id_produto = OLD.id_produto;
     end;
+
 CREATE TRIGGER trg_lotes_atualizacao
     AFTER UPDATE ON lotes
     FOR EACH ROW
@@ -52,6 +53,7 @@ CREATE TRIGGER trg_lotes_atualizacao
         SET data_atualizacao = CURRENT_TIMESTAMP
         WHERE id_lote = OLD.id_lote;
     end;
+
 CREATE TRIGGER trg_movimentacao_atualizacao
     AFTER UPDATE ON movimentacao
     FOR EACH ROW
@@ -60,27 +62,53 @@ CREATE TRIGGER trg_movimentacao_atualizacao
         SET data_atualizacao = CURRENT_TIMESTAMP
         WHERE id_movimentacao = OLD.id_movimentacao;
     end;
-CREATE VIEW lote_view as
-select * from lotes
-/* lote_view(id_lote,cod_produto,lote,nota_fiscal,data_fabricacao,data_validade,quantidade_entrada,saldo_atual,data_cadastro,data_atualizacao) */;
-CREATE VIEW movimentacao_view as
-select * from movimentacao
-/* movimentacao_view(id_movimentacao,cod_lote,cod_produto,quantidade,tipo_movimentacao,observacao,data_criacao,data_atualizacao) */;
-CREATE VIEW produto_view as
-select * from produtos
-/* produto_view(id_produto,nome_produto,empresa,saldo_min,cod_sku,consumo_mensal,ativo,data_cadastro,data_atualizacao) */;
+
+CREATE VIEW saldo_lotes AS
+    SELECT
+        l.id_lote,
+        l.cod_produto,
+        l.lote,
+        SUM(
+        CASE
+            WHEN m.tipo_movimentacao IN ('ENTRADA',  'AJUSTE_ENTRADA') THEN m.quantidade
+            WHEN m.tipo_movimentacao IN ('SAIDA', 'DESCARTE', 'AJUSTE_SAIDA') THEN -m.quantidade
+            ELSE 0
+        END) AS saldo_atual
+    FROM lotes AS l
+    LEFT JOIN movimentacao AS m ON l.id_lote = m.id_lote
+    GROUP BY l.id_lote, l.cod_produto, l.lote;
+
+CREATE VIEW saldo_produtos AS
+    SELECT
+        p.id_produto,
+        p.cod_sku,
+        p.nome_produto,
+        p.empresa,
+        p.saldo_min,
+        SUM(
+            COALESCE(sl.saldo_atual, 0)
+        ) AS saldo_produto
+    FROM produtos AS p
+    LEFT JOIN saldo_lotes AS sl ON p.cod_sku = sl.cod_produto
+    GROUP BY p.cod_sku, p.nome_produto;
+
+CREATE VIEW products_card AS
+    SELECT
+        p.id_produto,
+        p.cod_sku,
+        p.nome_produto,
+        p.empresa,
+        p.saldo_min,
+        sp.saldo_produto,
+        p.ativo
+    FROM produtos AS p
+    LEFT JOIN saldo_produtos AS sp ON p.id_produto = sp.id_produto
+    GROUP BY p.id_produto, p.cod_sku, p.nome_produto;
+
 CREATE VIEW products_information AS
-    SELECT p.*, l.saldo_atual FROM produtos AS p
-    JOIN lotes AS l ON p.cod_sku = l.cod_produto
-    GROUP BY  p.cod_sku
-/* products_information(id_produto,nome_produto,empresa,saldo_min,cod_sku,consumo_mensal,ativo,data_cadastro,data_atualizacao,saldo_atual) */;
-CREATE VIEW saldo_produto AS
-    SELECT p.id_produto, p.cod_sku, l.saldo_atual FROM produtos AS p
-    LEFT JOIN lotes AS l ON p.cod_sku = l.cod_produto
-    GROUP BY p.id_produto, p.cod_sku, l.saldo_atual
-/* saldo_produto(id_produto,cod_sku,saldo_atual) */;
-CREATE VIEW products_card as
-SELECT p.id_produto, p.cod_sku, p.nome_produto, p.empresa, p.saldo_min, p.ativo, l.saldo_atual FROM produtos AS p
-    LEFT JOIN lotes AS l ON p.cod_sku = l.cod_produto
-    GROUP BY P.cod_sku
-/* products_card(id_produto,cod_sku,nome_produto,empresa,saldo_min,ativo,saldo_atual) */;
+    SELECT
+        p.*,
+        sp.saldo_produto
+    FROM produtos AS p
+    LEFT JOIN saldo_produtos AS sp ON p.id_produto = sp.id_produto
+    GROUP BY p.id_produto, p.cod_sku, p.nome_produto;
