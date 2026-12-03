@@ -13,7 +13,7 @@ class FullProductData(TypedDict):
     - ativo: Ativo do produto
     - data_cadastro: Data de cadastro do produto
     - data_atualizacao: Data de atualização do produto
-    - saldo_atual: Saldo atual do produto
+    - saldo_produto: Saldo atual do produto
     """
 
 
