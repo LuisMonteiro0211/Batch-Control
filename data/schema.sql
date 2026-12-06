@@ -27,7 +27,8 @@ CREATE TABLE movimentacao (
     id_movimentacao INTEGER PRIMARY KEY,
     id_lote INTEGER NOT NULL,
     quantidade INTEGER NOT NULL CHECK (quantidade > 0),
-    tipo_movimentacao TEXT NOT NULL CHECK (tipo_movimentacao IN ('ENTRADA', 'SAIDA', 'DESCARTE', 'AJUSTE_ENTRADA', 'AJUSTE_SAIDA')),
+    tipo_movimentacao TEXT NOT NULL CHECK (tipo_movimentacao IN (
+        'ENTRADA', 'SAIDA', 'DESCARTE', 'AJUSTE_ENTRADA', 'AJUSTE_SAIDA')),
     observacao TEXT,
     data_criacao TEXT DEFAULT CURRENT_TIMESTAMP,
     data_atualizacao TEXT DEFAULT  CURRENT_TIMESTAMP,
@@ -112,3 +113,63 @@ CREATE VIEW products_information AS
     FROM produtos AS p
     LEFT JOIN saldo_produtos AS sp ON p.id_produto = sp.id_produto
     GROUP BY p.id_produto, p.cod_sku, p.nome_produto;
+
+CREATE TRIGGER trg_movimentacao_entrada
+    AFTER INSERT ON lotes
+    FOR EACH ROW
+    BEGIN
+        INSERT INTO movimentacao (id_lote, quantidade, tipo_movimentacao, observacao)
+        VALUES(NEW.id_lote,
+               NEW.quantidade_entrada,
+               'ENTRADA',
+               'MOVIMENTAÇÃO AUTOMÁTICA DE ENTRADA DE LOTE'
+              );
+        END;
+
+CREATE TRIGGER trg_quantidade_entrada
+    BEFORE INSERT ON lotes
+    FOR EACH ROW
+    WHEN NEW.quantidade_entrada <= 0 THEN
+    BEGIN
+        SELECT RAISE (ABORT, 'A quantidade de entrada deve ser maior que zero.');
+    END;
+
+CREATE TRIGGER trg_quantidade_movimentacao
+    BEFORE INSERT ON movimentacao
+    FOR EACH ROW
+    WHEN NEW.quantidade <= 0 THEN
+    BEGIN
+        SELECT RAISE (ABORT, 'A quantidade de movimentação deve ser maior que zero.');
+    END;
+
+CREATE TRIGGER trg_bloqueio_modificacao_lote
+    BEFORE UPDATE OF quantidade_entrada ON lotes
+    FOR EACH ROW
+    BEGIN
+        SELECT RAISE (ABORT, 'A quantidade de entrada não pode ser alterada, utilize as movimentações de correções para ajustar o saldo do lote.');
+    END;
+
+CREATE TRIGGER trg_bloqueio_delete_lote
+    BEFORE DELETE ON lotes
+    FOR EACH ROW
+    WHEN EXISTS (
+        SELECT 1
+        FROM movimentacao AS m
+        WHERE m.id_lote = OLD.id_lote
+        -- Não permite deletar um lote se houver movimentações associadas a ele
+    ) <> 0
+    BEGIN
+        SELECT RAISE (ABORT, 'Não é possível deletar um lote que possui movimentações associadas.');
+    END;
+
+CREATE TRIGGER trg_bloqueio_delete_produto
+    BEFORE DELETE ON produtos
+    FOR EACH ROW
+    WHEN EXISTS (
+        SELECT 1
+        FROM saldo_produtos AS sp
+        WHERE sp.cod_sku = OLD.cod_sku
+    ) <> 0
+    BEGIN
+        SELECT RAISE (ABORT, 'Não é possível deletar um produto que possui saldo associado.');
+    END;
