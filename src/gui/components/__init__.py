@@ -1,3 +1,5 @@
+"""Pacote de componentes reutilizáveis e telas da GUI."""
+
 from .sidebar import Sidebar
 from .menu_button import MenuButton
 from .product_frame import ProductFrame, NewProductFrame

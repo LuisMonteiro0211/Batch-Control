@@ -23,8 +23,9 @@ class SplashScreen(CTk):
     """
     Janela de carregamento exibida antes da aplicação principal.
 
-    Executa o Loader em background e disponibiliza o contexto
-    ou erro capturado após o fechamento da janela.
+    Agenda o Loader para 100 ms após a criação (na própria thread da GUI,
+    via ``after``) e disponibiliza o contexto ou o erro capturado após o
+    fechamento da janela.
     """
 
     def __init__(self):
@@ -42,17 +43,20 @@ class SplashScreen(CTk):
         self._error: Optional[BatchControlError] = None
 
     def _setup_ui(self):
+        """Configura a janela e cria/posiciona os widgets."""
         self._configure_layout()
         self._build_widgets()
         self._layout_widgets()
 
     def _configure_layout(self):
+        """Define tamanho, título e cor de fundo da janela."""
         self.geometry("320x150")
         self.title("Batch Control")
         self.resizable(False, False)
         self.configure(fg_color=COLORS.fundo_primario)
 
     def _build_widgets(self):
+        """Cria o logo, o texto de status e a barra de progresso."""
         self._icon_label = CTkLabel(
             self,
             image=self._icon_image,
@@ -74,12 +78,14 @@ class SplashScreen(CTk):
         self._progress_bar.set(0)
 
     def _layout_widgets(self):
+        """Posiciona os widgets na janela."""
         padx = 30
         self._progress_bar.pack(side="bottom", fill="x", padx=padx, pady=(0, 12))
         self._status_label.pack(side="bottom", pady=(0, 4))
         self._icon_label.pack(side="top", pady=(25, 8))
 
     def _on_progress(self, message: str, progress: float):
+        """Callback do Loader: atualiza texto e barra e força o redesenho da janela."""
         self._status_label.configure(text=message)
         self._progress_bar.set(progress)
         self.update()
@@ -90,7 +96,9 @@ class SplashScreen(CTk):
         Executa o Loader e fecha a splash ao concluir.
 
         Erros de BatchControlError são capturados em ``self._error``
-        sem interromper o fechamento da janela.
+        sem interromper o fechamento da janela. Outras exceções não são
+        capturadas aqui (o Tkinter apenas as reporta no console); a janela
+        é fechada mesmo assim e, sem contexto, ``get_context`` lança RuntimeError.
         """
         try:
             self._loader.run()

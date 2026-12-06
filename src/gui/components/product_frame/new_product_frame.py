@@ -140,7 +140,7 @@ class NewProductFrame(CTkFrame):
         )
 
     def clear_fields(self) -> None:
-        """Limpa o conteúdo de todos os campos de entrada."""
+        """Limpa o conteúdo de todos os campos de entrada (ação do botão "Cancelar")."""
         for form_field in (
             self._name_product,
             self._minimun_balance,

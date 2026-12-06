@@ -2,7 +2,7 @@
 Módulo de serviço de produtos.
 
 Encapsula a lógica de negócio de produtos, delegando persistência
-ao ProductRepository e convertendo dados para DTOs.
+ao ProductRepository e convertendo os dicionários retornados em DTOs.
 """
 
 from dataclasses import replace
@@ -35,6 +35,8 @@ class ProductService:
         """
         Cria um novo produto após validar unicidade do código SKU.
 
+        Converte o DTO no modelo Product (sempre ativo) e o envia ao repositório.
+
         Args:
             product_dto: Dados do produto a ser criado.
 
@@ -43,6 +45,7 @@ class ProductService:
 
         Raises:
             DuplicateSkuError: Se o código SKU já existir.
+            DatabaseOperationError: Se o repositório não retornar o ID ou falhar.
         """
         if self._product_repository.sku_exists(product_dto.product_code_chb):
             raise DuplicateSkuError(product_dto.product_code_chb)
@@ -64,13 +67,15 @@ class ProductService:
 
     def delete_product(self, id_produto: int) -> None:
         """
-        Remove um produto do banco, desde que não possua saldo ativo.
+        Remove um produto do banco, desde que ``has_balance`` retorne False.
 
         Args:
             id_produto: ID do produto a ser removido.
 
         Raises:
-            ProductHasBalanceError: Se o produto possuir saldo em lotes.
+            ProductHasBalanceError: Se o repositório indicar que o produto possui saldo.
+            DeleteProductError: Se o repositório retornar None.
+            DatabaseOperationError: Em erro do banco.
         """
         saldo_produto = self._product_repository.has_balance(id=id_produto)  # Futura chamada do repo de lote
 
@@ -85,7 +90,20 @@ class ProductService:
                 raise DeleteProductError(f"Erro ao deletar produto com ID {id_produto}.")
 
     def update_product(self, original_product_dto: ProductDTO, edited_product_dto: ProductDTO) -> None:
-        #Chama a função para retornar a lista de alterações
+        """
+        Persiste apenas os campos editáveis que mudaram entre as duas versões.
+
+        Args:
+            original_product_dto: Produto como estava antes da edição.
+            edited_product_dto: Produto com os valores editados.
+
+        Raises:
+            NoChangesError: Se nenhum campo editável mudou.
+            UpdateProductError: Se o repositório retornar None.
+            DuplicateSkuError: Em violação de integridade no banco.
+            DatabaseOperationError: Em erro do banco.
+        """
+        # Lista de alterações no formato (coluna, valor)
         diff_list = diff_product_dto(
             product_old=original_product_dto,
             product_new=edited_product_dto
@@ -108,10 +126,16 @@ class ProductService:
 
     def get_cards_low_stock(self) -> List[ProductCardDTO]:
         """
-        Retorna cards com produtos com saldo abaixo do mínimo, com nível de estoque calculado.
+        Retorna os cards de produtos ativos com saldo até 1,5x o mínimo.
+
+        Cada card recebe o nível de estoque calculado por ``sort_level``.
 
         Returns:
             Lista de ProductCardDTO prontos para exibição na tabela do dashboard.
+
+        Raises:
+            ProductNotFoundError: Se nenhum produto se encaixar no filtro.
+            DatabaseOperationError: Em erro do banco.
         """
         cards_low_stock = self._product_repository.get_active_product_cards_lower_minimum_balance()
 
@@ -200,6 +224,10 @@ class ProductService:
 
         Returns:
             ProductDTO com os dados completos do produto.
+
+        Raises:
+            ProductNotFoundError: Se o produto não for encontrado.
+            DatabaseOperationError: Em erro do banco.
         """
         product = self._product_repository.get_by_id(id=id_produto)
         if product is None:
@@ -209,7 +237,7 @@ class ProductService:
 
     def has_balance(self, id_produto: int) -> bool:
         """
-        Verifica se o produto possui saldo ativo.
+        Verifica se o produto possui saldo (delegado ao repositório).
 
         Args:
             id_produto: ID do produto a ser verificado.

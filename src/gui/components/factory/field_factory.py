@@ -1,18 +1,21 @@
 """
-Módulo para criação de campos de entrada de texto.
+Módulo da factory de campos de entrada estilizados com o tema.
 
-Métodos públicos:
-    - create_entry(): Método para criar um campo de entrada de texto.
-    - create_data_entry(): Método para criar um campo de entrada de data.
+Métodos públicos (todos estáticos):
+    - create_entry(): Campo de texto livre.
+    - create_number_entry(): Campo que aceita só dígitos (com limite opcional).
+    - create_data_entry(): Campo numérico que formata a data como DD/MM/AAAA.
+    - create_locked_entry(): Campo somente leitura.
+    - create_search_entry(): Campo de busca com debounce.
+    - create_segmented_button(): Seletor entre opções (ex.: Ativo/Inativo).
+    - set_value_entry() / set_value_locked_entry(): Preenchem campos.
 
 Uso recomendado:
-    >>> from src.gui.components.field_factory import FieldFactory
-    >>> field_factory = FieldFactory()
-    >>> entry = field_factory.create_entry(master, placeholder="Digite seu nome")
-    >>> data_entry = field_factory.create_data_entry(master, placeholder="Digite sua data de nascimento")
-
-    >>> entry.pack(pady=20)
-    >>> data_entry.pack(pady=20)
+    >>> from src.gui.components.factory import FieldFactory
+    >>> entry = FieldFactory.create_entry(master, placeholder="Nome do produto")
+    >>> data_entry = FieldFactory.create_data_entry(master, placeholder="Data de validade")
+    >>> entry.field.pack(pady=20)
+    >>> data_entry.field.pack(pady=20)
 """
 
 from typing import Any, Callable, List, Optional
@@ -25,13 +28,11 @@ from src.exceptions.exceptions import NoSearchValueError
 
 
 class FieldFactory:
-    """
-    Classe para criar campos de entrada de texto.
-    """
+    """Factory estática de campos de entrada com o estilo padrão da aplicação."""
     @staticmethod
     def create_entry(master, placeholder, width=159, height=27) -> FormField:
         """
-        Método para criar um campo de entrada de texto.
+        Cria um campo de entrada de texto livre.
 
         Args:
             master: Widget pai do campo de entrada.
@@ -58,12 +59,11 @@ class FieldFactory:
     @staticmethod
     def set_value_entry(entry: CTkEntry, value: Any):
         """
-        Método para definir o valor de um campo de entrada de texto.
+        Substitui o conteúdo de um campo de entrada editável.
+
         Args:
             entry: Campo de entrada de texto.
-            value: Valor do campo de entrada.
-        Returns:
-            None
+            value: Novo valor do campo.
         """
         entry.delete(0, "end")
         entry.insert(0, value)
@@ -77,13 +77,18 @@ class FieldFactory:
         max_digits: Optional[int] = None,
     ) -> FormField:
         """
-        Método para criar um campo de entrada de número.
+        Cria um campo que aceita apenas dígitos (sem sinal nem separador decimal).
+
+        A validação é feita a cada tecla (``validate="key"``); o texto do
+        placeholder é sempre aceito.
+
         Args:
             master: Widget pai do campo de entrada.
             placeholder: Texto de placeholder do campo de entrada.
             width: Largura do campo de entrada.
             height: Altura do campo de entrada.
             max_digits: Limite máximo de dígitos (opcional).
+
         Returns:
             FormField: Campo de entrada de número encapsulado.
         """
@@ -101,12 +106,13 @@ class FieldFactory:
 
         def _just_number(novo_valor):
             """
-            Método para validar se o valor digitado é um número.
+            Valida o valor que o campo terá após a tecla digitada.
 
             Args:
-                novo_valor: Valor digitado no campo de entrada. Enviado pelo evento do teclado.
+                novo_valor: Conteúdo proposto para o campo (``%P`` do Tk).
+
             Returns:
-                True se o valor digitado é um número, False caso contrário.
+                True se o valor contém só dígitos (e respeita ``max_digits``), False caso contrário.
             """
 
             if novo_valor == placeholder:
@@ -130,12 +136,17 @@ class FieldFactory:
     @staticmethod
     def create_data_entry(master, placeholder, width=159, height=27) -> FormField:
         """
-        Método para criar um campo de entrada de data já com formatação.
+        Cria um campo de data que insere as barras automaticamente (DD/MM/AAAA).
+
+        Baseia-se em ``create_number_entry`` com no máximo 8 dígitos e
+        reformata o texto a cada ``<KeyRelease>``.
+
         Args:
             master: Widget pai do campo de entrada.
             placeholder: Texto de placeholder do campo de entrada.
             width: Largura do campo de entrada.
             height: Altura do campo de entrada.
+
         Returns:
             FormField: Campo de entrada de data encapsulado.
         """
@@ -145,6 +156,7 @@ class FieldFactory:
         date_entry = form_field.field
 
         def _format_data(event):
+            """Reescreve o texto do campo inserindo as barras da data."""
             if event.keysym in ("BackSpace", "Delete", "Left", "Right", "Tab"):
                 return
 
@@ -168,21 +180,26 @@ class FieldFactory:
     @staticmethod
     def create_locked_entry(master, width=159, height=27, value: Optional[str] = None) -> CTkEntry:
         """
-        Método para criar um campo de entrada de texto bloqueado.
+        Cria um campo de entrada somente leitura.
+
+        O campo só é desabilitado quando ``value`` é informado; com
+        ``value=None`` ele continua editável até ``set_value_locked_entry``
+        ser chamado.
+
         Args:
             master: Widget pai do campo de entrada.
             width: Largura do campo de entrada.
             height: Altura do campo de entrada.
-            value: Valor do campo de entrada.
+            value: Valor inicial do campo.
+
         Returns:
-            CTkEntry: Campo de entrada de texto bloqueado.
+            CTkEntry: Campo de entrada bloqueado.
+
         Exemplo de uso:
-        >>> from src.gui.components.factory import FieldFactory
-        >>> field_factory = FieldFactory()
-        >>> entry = field_factory.create_locked_entry(master, width=159, height=27, value="John Doe")
-        >>> entry.pack(pady=20)
+            >>> entry = FieldFactory.create_locked_entry(master, width=159, height=27, value="Fabricante...")
+            >>> entry.pack(pady=20)
         """
-        #Esse retorna um CTkEntry e não um FormField pois não tera input de texto.
+        # Retorna CTkEntry, e não FormField, pois o usuário não digita neste campo.
 
         entry = CTkEntry(
             master=master,
@@ -204,12 +221,11 @@ class FieldFactory:
     @staticmethod
     def set_value_locked_entry(entry: CTkEntry, value: Any):
         """
-        Método para definir o valor de um campo de entrada de texto bloqueado.
+        Substitui o valor de um campo bloqueado, desbloqueando-o temporariamente.
+
         Args:
-            entry: Campo de entrada de texto bloqueado.
-            value: Valor do campo de entrada.
-        Returns:
-            None
+            entry: Campo de entrada bloqueado.
+            value: Novo valor do campo.
         """
         entry.configure(state="normal")
         entry.delete(0, "end")
@@ -228,12 +244,18 @@ class FieldFactory:
         """
         Cria um campo de busca com debounce de 300 ms ao digitar.
 
-        A busca só é disparada quando o texto tem 2 ou mais caracteres.
+        A busca só é disparada quando o texto tem 2 ou mais caracteres e só
+        acontece se ``search_fn`` e ``trigger_controller`` forem informados.
+        O resultado é enviado ao ``trigger_controller`` em um
+        SearchObjectTransfer. Ao apagar todo o texto com BackSpace, o
+        ``trigger_controller`` recebe um SearchObjectTransfer com ambos os
+        campos None (uma única vez até a próxima busca).
 
         Args:
             master: Widget pai do campo.
             placeholder: Texto de placeholder.
             search_fn: Função de busca por nome de produto.
+            trigger_controller: Callback que recebe o SearchObjectTransfer.
             width: Largura do campo.
             height: Altura do campo.
 
@@ -252,17 +274,15 @@ class FieldFactory:
             font=FONTS.subtitulo_menor,
         )
 
-        after_id = None # Tem que ficar do lado de fora para persistir o estado/valor da variável
+        after_id = None # Fica fora das funções internas para persistir entre os eventos
         empty_search_notified = False
 
         def _search(text: str)-> None:
             """
-            Método responsável por fazer a chamada da função de busca por nome de produto do banco de dados
+            Executa a busca e envia o resultado ao ``trigger_controller``.
 
             Args:
                 text: Texto digitado no campo de busca.
-            Returns:
-                Optional[List[ProductCardDTO]]: Lista com as informações para montar o card do produto ou None se não houver produtos com o nome informado.
             """
 
             nonlocal empty_search_notified
@@ -280,14 +300,13 @@ class FieldFactory:
 
         def debounce_search(event):
             """
-            Método para buscar o produto.
+            Trata cada tecla: cancela a busca agendada e agenda uma nova em 300 ms.
+
             Args:
-                event: Evento de teclado.
-            Returns:
-                None
+                event: Evento de teclado (``<KeyRelease>``).
             """
-            nonlocal after_id #Impede que a variável seja local no escopo da função
-            #O nonlocal é usado para acessar a variável fora da função get_search_value
+            # nonlocal permite reatribuir as variáveis definidas em create_search_entry
+            nonlocal after_id
             nonlocal empty_search_notified
 
 
@@ -300,10 +319,7 @@ class FieldFactory:
                 search_entry.after_cancel(after_id) #Cancela o evento de busca anterior
 
             if event.keysym == "BackSpace" and search_entry_value == "" and not empty_search_notified:
-                """
-                Caso o usuário apague o texto do campo de busca
-                e acionado o trigger para poder atualizar a lista com os produtos com estoque baixo.
-                """
+                # Campo esvaziado: avisa o controller para voltar à lista de estoque baixo.
                 empty_search_notified = True
                 if trigger_controller is not None:
                     search_value = SearchObjectTransfer(

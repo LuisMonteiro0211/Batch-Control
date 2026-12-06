@@ -1,3 +1,5 @@
+"""Testes da validação e construção de DTOs em ``src.forms.product_form``."""
+
 from src.forms.product_form import build_product_dto, build_edit_product_dto
 from src.dtos.product_dto import ProductDTO
 from src.exceptions.exceptions import ValidationError
@@ -5,6 +7,7 @@ from src.forms.product_form_types import NewProductRawData, EditProductRawData
 import pytest
 
 def test_sucess_build_product_dto():
+    """Dados válidos geram um DTO com nome sanitizado e saldo mínimo inteiro."""
     raw_data: NewProductRawData = {
         "nome_produto": "Paracetamol 500mg",
         "saldo_min": "100",
@@ -18,6 +21,7 @@ def test_sucess_build_product_dto():
     assert product_dto.minimun_balance == 100
 
 def test_error_build_product_dto_name_invalid():
+    """Nome não textual gera ValidationError."""
     raw_data: NewProductRawData = {
         "nome_produto": 123,
         "saldo_min": "100",
@@ -29,6 +33,7 @@ def test_error_build_product_dto_name_invalid():
         build_product_dto(raw_data)
 
 def test_error_build_product_dto_minimun_balance_invalid():
+    """Saldo mínimo não numérico gera ValidationError."""
     raw_data: NewProductRawData = {
         "nome_produto": "Paracetamol 500mg",
         "saldo_min": "abcc",
@@ -40,6 +45,7 @@ def test_error_build_product_dto_minimun_balance_invalid():
         build_product_dto(raw_data)
 
 def test_error_build_product_dto_product_firm_invalid():
+    """Empresa não textual gera ValidationError."""
     raw_data: NewProductRawData = {
         "nome_produto": "Paracetamol 500mg",
         "saldo_min": "100",
@@ -51,6 +57,7 @@ def test_error_build_product_dto_product_firm_invalid():
         build_product_dto(raw_data)
 
 def test_error_build_product_dto_product_code_chb_invalid():
+    """Código CHB não numérico gera ValidationError."""
     raw_data: NewProductRawData = {
         "nome_produto": "Paracetamol 500mg",
         "saldo_min": "100",
@@ -62,6 +69,7 @@ def test_error_build_product_dto_product_code_chb_invalid():
         build_product_dto(raw_data)
 
 def test_error_build_product_dto_consumption_monthly_invalid():
+    """Consumo mensal não numérico gera ValidationError."""
     raw_data: NewProductRawData = {
         "nome_produto": "Paracetamol 500mg",
         "saldo_min": "100",
@@ -73,6 +81,7 @@ def test_error_build_product_dto_consumption_monthly_invalid():
         build_product_dto(raw_data)
 
 def test_error_build_product_dto_all_fields_invalid():
+    """Ausência da chave nome_produto e empresa inválida geram ValidationError."""
     raw_data: NewProductRawData = {
         "name": 123,
         "saldo_min": "100",
@@ -84,6 +93,7 @@ def test_error_build_product_dto_all_fields_invalid():
         build_product_dto(raw_data)
 
 def test_error_space_in_name():
+    """Nome só com espaços gera ValidationError."""
     raw_data: NewProductRawData = {
         "nome_produto": "    ",
         "saldo_min": "100",
@@ -95,6 +105,7 @@ def test_error_space_in_name():
         build_product_dto(raw_data)
 
 def test_error_space_in_product_firm():
+    """Empresa só com espaços gera ValidationError."""
     raw_data: NewProductRawData = {
         "nome_produto": "Paracetamol 500mg",
         "saldo_min": "100",
@@ -106,6 +117,7 @@ def test_error_space_in_product_firm():
         build_product_dto(raw_data)
 
 def test_error_space_in_product_code_chb():
+    """Código CHB só com espaços gera ValidationError."""
     raw_data: NewProductRawData = {
         "nome_produto": "Paracetamol 500mg",
         "saldo_min": "100",
@@ -117,6 +129,7 @@ def test_error_space_in_product_code_chb():
         build_product_dto(raw_data)
 
 def test_error_empty_in_name():
+    """Nome vazio gera ValidationError."""
     raw_data: NewProductRawData = {
         "nome_produto": "",
         "saldo_min": "100",
@@ -142,6 +155,7 @@ original_product_dto: ProductDTO = ProductDTO(
 )
 
 def test_sucess_build_edit_product_dto():
+    """A edição atualiza nome, empresa, saldo mínimo e status e mantém os demais campos."""
     raw_data: EditProductRawData = {
         "nome_produto": "Paracetamol 1gm",
         "saldo_min": "200",
@@ -164,6 +178,7 @@ def test_sucess_build_edit_product_dto():
 
 
 def test_error_build_edit_product_dto_name_invalid():
+    """Nome não textual na edição gera ValidationError."""
     raw_data: EditProductRawData = {
         "nome_produto": 123,
         "saldo_min": "200",
@@ -174,6 +189,7 @@ def test_error_build_edit_product_dto_name_invalid():
         build_edit_product_dto(raw_data_edit=raw_data, original_product_dto=original_product_dto)
 
 def test_error_build_edit_product_dto_minimun_balance_invalid():
+    """Saldo mínimo não numérico na edição gera ValidationError."""
     raw_data: EditProductRawData = {
         "nome_produto": "Paracetamol 1gm",
         "saldo_min": "abcc",
@@ -184,6 +200,7 @@ def test_error_build_edit_product_dto_minimun_balance_invalid():
         build_edit_product_dto(raw_data_edit=raw_data, original_product_dto=original_product_dto)
         
 def test_error_build_edit_product_dto_product_firm_invalid():
+    """Empresa não textual na edição gera ValidationError."""
     raw_data: EditProductRawData = {
         "nome_produto": "Paracetamol 1gm",
         "saldo_min": "200",

@@ -1,3 +1,10 @@
+"""
+Caminhos absolutos do projeto.
+
+Resolve a raiz do repositório a partir deste arquivo, para que ícones e
+bancos de dados sejam encontrados independentemente do diretório atual.
+"""
+
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -7,7 +14,8 @@ DATA_DIR = PROJECT_ROOT / "data"
 
 def icon_path(icon_file_name: str) -> Path:
     """
-    Retorna o caminho para uma imagem de ícone.
+    Retorna o caminho absoluto de um ícone em ``src/icons``.
+
     Args:
         icon_file_name: Nome do arquivo da imagem de ícone.
 
@@ -18,7 +26,8 @@ def icon_path(icon_file_name: str) -> Path:
 
 def data_path(data_file_name: str) -> Path:
     """
-    Retorna o caminho para um arquivo de dados.
+    Retorna o caminho absoluto de um arquivo em ``data/``.
+
     Args:
         data_file_name: Nome do arquivo de dados.
 

@@ -1,5 +1,7 @@
 """
-Módulo para criação da sidebar do aplicativo.
+Módulo da sidebar (menu lateral) do aplicativo.
+
+Mostra o título "BranchCtrl" e os botões de navegação "Produtos" e "Lotes".
 
 Métodos públicos:
     - handler_click_product(): Callback para lidar com o clique no botão de produtos.
@@ -24,7 +26,7 @@ from typing import Callable
 
 class Sidebar(CTkFrame):
     """
-    Classe para criação da sidebar do aplicativo.
+    Menu lateral com os botões de navegação.
 
     Args:
         parent: Widget pai da sidebar.
@@ -41,6 +43,7 @@ class Sidebar(CTkFrame):
         self._layout_widgets()
 
     def _configure_layout(self):
+        """Define dimensões e cantos da sidebar."""
         self.configure(
             width=190,
             height=580,
@@ -48,6 +51,7 @@ class Sidebar(CTkFrame):
         )
 
     def _build_widgets(self):
+        """Cria título, subtítulo, separador e botões de menu."""
         # Título da sidebar
         self._title_sidebar = CTkLabel(self, 
         text="BranchCtrl",
@@ -76,6 +80,7 @@ class Sidebar(CTkFrame):
         self._batch_button = MenuButton(self, "Lotes", "lotes", command=self.handler_click_batch)
 
     def _layout_widgets(self):
+        """Posiciona os widgets com coordenadas fixas."""
         self._title_sidebar.place(x=14, y=8, anchor="nw")
         self._title_sidebar.pack_propagate(False)
 
@@ -95,13 +100,13 @@ class Sidebar(CTkFrame):
         self._batch_button.pack_propagate(False)
 
     def handler_click_product(self):
-        "Método para lidar com o clique no botão de produtos e atualizar o estado dos botões."
+        """Seleciona "Produtos", desmarca "Lotes" e chama o callback de produtos."""
         self._product_button.select()
         self._batch_button.deselect()
         self._on_click_product()
 
     def handler_click_batch(self):
-        "Método para lidar com o clique no botão de lotes e atualizar o estado dos botões."
+        """Seleciona "Lotes", desmarca "Produtos" e chama o callback de lotes."""
         self._product_button.deselect()
         self._batch_button.select()
         self._on_click_batch()
