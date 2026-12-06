@@ -129,7 +129,7 @@ CREATE TRIGGER trg_movimentacao_entrada
 CREATE TRIGGER trg_quantidade_entrada
     BEFORE INSERT ON lotes
     FOR EACH ROW
-    WHEN NEW.quantidade_entrada <= 0 THEN
+    WHEN NEW.quantidade_entrada <= 0
     BEGIN
         SELECT RAISE (ABORT, 'A quantidade de entrada deve ser maior que zero.');
     END;
@@ -137,7 +137,7 @@ CREATE TRIGGER trg_quantidade_entrada
 CREATE TRIGGER trg_quantidade_movimentacao
     BEFORE INSERT ON movimentacao
     FOR EACH ROW
-    WHEN NEW.quantidade <= 0 THEN
+    WHEN NEW.quantidade <= 0
     BEGIN
         SELECT RAISE (ABORT, 'A quantidade de movimentação deve ser maior que zero.');
     END;
@@ -162,14 +162,26 @@ CREATE TRIGGER trg_bloqueio_delete_lote
         SELECT RAISE (ABORT, 'Não é possível deletar um lote que possui movimentações associadas.');
     END;
 
-CREATE TRIGGER trg_bloqueio_delete_produto
+CREATE TRIGGER trg_bloqueio_delete_produto_por_lote
     BEFORE DELETE ON produtos
     FOR EACH ROW
     WHEN EXISTS (
         SELECT 1
-        FROM saldo_produtos AS sp
-        WHERE sp.cod_sku = OLD.cod_sku
+        FROM lotes AS l
+        WHERE l.cod_produto = OLD.cod_sku
     ) <> 0
     BEGIN
-        SELECT RAISE (ABORT, 'Não é possível deletar um produto que possui saldo associado.');
+        SELECT RAISE (ABORT, 'Não é possível deletar um produto que possui lote associado.');
+    END;
+
+CREATE TRIGGER trg_bloqueio_delete_produto_por_saldo
+    BEFORE DELETE ON produtos
+    FOR EACH ROW
+    WHEN (
+        SELECT COALESCE(SUM(sl.saldo_atual), 0) AS saldo_total
+        FROM saldo_lotes AS sl
+        WHERE sl.cod_produto = OLD.cod_sku
+    ) <> 0
+    BEGIN
+        SELECT RAISE (ABORT, 'Não é possível deletar um produto que possui saldo em estoque.');
     END;
