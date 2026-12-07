@@ -1,3 +1,8 @@
+"""Testes do ProductRepository contra o banco ``data/test_batch_control.db``.
+
+``test_create_product`` insere e remove um produto, alterando o arquivo do banco.
+"""
+
 import pytest
 
 from src.exceptions import DuplicateSkuError, ProductNotFoundError
@@ -8,6 +13,7 @@ from src.repository.types_repository import FullProductData, ProductCardDict
 test_product_repository = ProductRepository("test_batch_control.db")
 
 def test_create_product ():
+    """create insere um produto e retorna o ID gerado (o produto é removido em seguida)."""
     product = Product(
         nome_produto="Produto_teste",
         empresa="Empresa_teste",
@@ -23,6 +29,7 @@ def test_create_product ():
     test_product_repository.delete(result)
 
 def test_get_all_products():
+    """get_all retorna os produtos da view products_information."""
     products = test_product_repository.get_all()
 
     assert products is not None
@@ -30,6 +37,7 @@ def test_get_all_products():
 
 
 def test_get_product_by_id():
+    """get_by_id retorna os dados do produto de ID 1."""
     product = test_product_repository.get_by_id(1)
 
     assert product is not None
@@ -40,6 +48,7 @@ def test_get_product_by_id():
     assert product["consumo_mensal"] == 150.5
 
 def test_get_product_by_cod_sku():
+    """get_by_cod_sku retorna os dados do produto com SKU 1001."""
     product = test_product_repository.get_by_cod_sku(1001)
 
     assert product is not None
@@ -50,6 +59,7 @@ def test_get_product_by_cod_sku():
     assert product["consumo_mensal"] == 150.5
 
 def test_create_product_sku_duplicado():
+    """create com SKU existente lança DuplicateSkuError com o código em ``cod_sku``."""
     product = Product(
         nome_produto="Duplicado",
         empresa="Empresa_teste",
@@ -64,14 +74,17 @@ def test_create_product_sku_duplicado():
     assert exc_info.value.cod_sku == 1001
 
 def test_delete_product_nao_encontrado():
+    """delete de um ID inexistente deve lançar ProductNotFoundError."""
     with pytest.raises(ProductNotFoundError, match="ID 99999"):
         test_product_repository.delete(99999)
 
 def test_update_product_nao_encontrado():
+    """update de um ID inexistente deve lançar ProductNotFoundError."""
     with pytest.raises(ProductNotFoundError, match="ID 99999"):
         test_product_repository.update(99999, [("nome_produto", "Novo nome")])
 
 def test_update_product_sku_duplicado():
+    """update para um SKU já usado lança DuplicateSkuError com o código em ``cod_sku``."""
     with pytest.raises(DuplicateSkuError) as exc_info:
         test_product_repository.update(1, [("cod_sku", 1010)])
     assert exc_info.value.cod_sku == 1010

@@ -1,3 +1,5 @@
+"""Testes da consulta de produtos com estoque baixo (repositório e serviço), no banco de testes."""
+
 import pytest
 
 from src.model.stock_level import StockLevel
@@ -8,6 +10,7 @@ test_product_repository = ProductRepository("test_batch_control.db")
 test_product_service = ProductService(test_product_repository)
 
 def test_product_lower():
+    """O repositório retorna os produtos com saldo abaixo do mínimo."""
     products_lower = test_product_repository.get_product_lower_minimum_balance()
 
     assert products_lower is not None
@@ -23,6 +26,7 @@ def test_product_lower():
     assert product["ativo"] == 1
 
 def test_product_lower_service():
+    """O serviço classifica como CRITICO um produto com saldo abaixo do mínimo."""
     products_lower = test_product_service.get_product_lower_minimum_balance()
 
     assert products_lower is not None
@@ -37,6 +41,7 @@ def test_product_lower_service():
 
 
 def test_product_lower_service_with_stock_level_alert():
+    """O serviço classifica como ALERTA um produto com saldo até 1,5x o mínimo."""
     products_lower = test_product_service.get_product_lower_minimum_balance()
 
     assert products_lower is not None

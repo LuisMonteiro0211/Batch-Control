@@ -48,7 +48,7 @@ class TopLevelFilter(CTkToplevel):
 
 
     def _configure_layout(self) -> None:
-        """Define título, tamanho, cores e comportamento modal da janela."""
+        """Define título, tamanho e cores e vincula a janela ao master (``transient``)."""
         self.title("Filtros")
         self.geometry("220x140")
         self.resizable(False, False)

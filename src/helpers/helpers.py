@@ -1,3 +1,11 @@
+"""
+Funções auxiliares de conversão, validação e comparação de dados.
+
+Conversões: linhas do SQLite → TypedDicts do repositório → DTOs.
+Validações e sanitização: usadas pelos forms de produto.
+Comparação: ``diff_product_dto`` gera a lista de alterações para o UPDATE.
+"""
+
 from re import I
 from src.dtos import ProductCardDTO
 from src.exceptions.exceptions import InvalidDateError
@@ -11,6 +19,8 @@ from typing import List
 def row_to_full_product_data(cursor: Any, row: tuple[Any, ...]) -> FullProductData:
     """
     Converte uma linha retornada pelo SQLite (tuple) em dicionário FullProductData.
+
+    As chaves são os nomes das colunas informados por ``cursor.description``.
 
     Args:
         cursor: Cursor usado na consulta (fornece os nomes das colunas).
@@ -40,10 +50,13 @@ def current_balance_from_db(saldo_atual: int | None) -> int:
 
 def row_to_product_card_dict(row: tuple[Any, ...]) -> ProductCardDict:
     """
-    Converte uma linha retornada pelo SQLite (tuple) em dicionário ProductCardDict.
+    Converte uma linha da view ``products_card`` (tuple) em dicionário ProductCardDict.
+
+    A conversão é posicional e espera as colunas na ordem: id_produto,
+    cod_sku, nome_produto, empresa, saldo_min, ativo, saldo_atual. A coluna
+    ``cod_sku`` vira a chave ``codigo_sku``.
 
     Args:
-        cursor: Cursor usado na consulta (fornece os nomes das colunas).
         row: Tupla retornada por fetchone ou item de fetchall.
 
     Returns:
@@ -65,8 +78,10 @@ def dict_to_product_dto(product: FullProductData) -> ProductDTO:
     """
     Converte um dicionário de produto para um objeto ProductDTO.
 
+    As datas do banco (``%Y-%m-%d %H:%M:%S``) são convertidas para datetime.
+
     Args:
-        product: Dicionário com os dados do produto.
+        product: Dicionário com os dados do produto (view products_information).
 
     Returns:
         ProductDTO: Objeto ProductDTO com os valores do dicionário.
@@ -79,16 +94,19 @@ def dict_to_product_dto(product: FullProductData) -> ProductDTO:
         consumption_monthly=float(product.get("consumo_mensal", 0.0)),
         product_status=int(product["ativo"]),
         id=int(product["id_produto"]),
-        created_at=datetime.strptime(product["data_cadastro"], "%Y-%m-%d %H:%M:%S"),#Conversão para um objeto datetime
-        updated_at=datetime.strptime(product["data_atualizacao"], "%Y-%m-%d %H:%M:%S"),#Conversão para um objeto datetime
+        created_at=datetime.strptime(product["data_cadastro"], "%Y-%m-%d %H:%M:%S"),
+        updated_at=datetime.strptime(product["data_atualizacao"], "%Y-%m-%d %H:%M:%S"),
     )
 
 def dict_to_product_card_dto(product: ProductCardDict) -> ProductCardDTO:
     """
-    Converte um dicionário de produto para um objeto ProductCardDTO.
+    Converte um dicionário de card de produto para um objeto ProductCardDTO.
+
+    O saldo atual NULL vira 0 e ``stock_level`` fica None; o ProductService
+    preenche o nível de estoque depois com ``dataclasses.replace``.
 
     Args:
-        product: Dicionário com os dados do produto.
+        product: Dicionário com os dados do card (view products_card).
 
     Returns:
         ProductCardDTO: Objeto ProductCardDTO com os valores do dicionário.
@@ -107,13 +125,16 @@ def dict_to_product_card_dto(product: ProductCardDict) -> ProductCardDTO:
 
 def is_number(value: str) -> bool:
     """
-    Verifica se um valor é um número.
+    Verifica se um valor pode ser convertido com ``float()``.
+
+    Aceita inteiros e decimais (ex.: "10", "1.5"). Apenas ValueError é
+    tratado; um valor None, por exemplo, lança TypeError.
 
     Args:
         value: Valor a ser verificado.
 
     Returns:
-        bool: True se o valor é um número, False caso contrário.
+        bool: True se o valor é numérico, False caso contrário.
     """
     
     try:
@@ -124,13 +145,15 @@ def is_number(value: str) -> bool:
 
 def is_valid_string(value: str) -> bool:
     """
-    Verifica se um valor é um nome válido.
+    Verifica se um valor é uma string não vazia (ignorando espaços).
+
+    Inteiros retornam False; outros tipos sem ``strip`` lançam AttributeError.
 
     Args:
         value: Valor a ser verificado.
 
     Returns:
-        bool: True se o valor é um nome válido, False caso contrário.
+        bool: True se o valor tem conteúdo além de espaços, False caso contrário.
     """
     if isinstance(value, int):
         return False
@@ -139,7 +162,7 @@ def is_valid_string(value: str) -> bool:
 
 def sanitize_string(value: str) -> str:
     """
-    Sanitiza um valor de string. Remove espaços e converte para uppercase.
+    Remove espaços das extremidades e converte o texto para maiúsculas.
 
     Args:
         value: Valor a ser sanitizado.
@@ -151,13 +174,18 @@ def sanitize_string(value: str) -> str:
 
 def sanitize_date(value: str) -> str:
     """
-    Sanitiza uma data. Converte para o formato YYYY-MM-DD.
+    Converte uma data de ``DD/MM/AAAA`` para ``AAAA-MM-DD``.
+
+    Ainda não é usada pela aplicação (reservada ao cadastro de lotes).
 
     Args:
-        value: Valor a ser sanitizado.
+        value: Data no formato ``DD/MM/AAAA``.
 
     Returns:
-        str: Valor sanitizado.
+        str: Data no formato ``AAAA-MM-DD``.
+
+    Raises:
+        InvalidDateError: Se a data for inválida ou posterior à data atual.
     """
     try:
         date = datetime.strptime(value, "%d/%m/%Y")
@@ -170,8 +198,19 @@ def sanitize_date(value: str) -> str:
 def diff_product_dto(product_old: ProductDTO, product_new: ProductDTO) -> List[Tuple[str, Any]]:
 
     """
-    Compara dois objetos (Somente campos onde a edição é permitida) e retorna uma lista de tuplas com os campos que foram alterados.
+    Compara dois ProductDTO e lista os campos editáveis que foram alterados.
 
+    Só considera name, minimun_balance, product_firm e product_status. Cada
+    alteração vira uma tupla (nome da coluna no banco, novo valor), no
+    formato esperado por ``ProductRepository.update``.
+
+    Args:
+        product_old: Produto original.
+        product_new: Produto editado.
+
+    Returns:
+        List[Tuple[str, Any]]: Alterações na ordem de declaração dos campos do
+        DTO; lista vazia quando não há diferença.
     """
     EDITABLE_FIELDS = [
         "name",
@@ -194,7 +233,7 @@ def diff_product_dto(product_old: ProductDTO, product_new: ProductDTO) -> List[T
             continue
 
         else:
-            old_value = getattr(product_old, field.name) #getattr acessa o atributo do objeto com o nome do campo sendo string e não .name
+            old_value = getattr(product_old, field.name) # lê o atributo pelo nome (string) do campo
             new_value = getattr(product_new, field.name)
 
             if old_value != new_value:

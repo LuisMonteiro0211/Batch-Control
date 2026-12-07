@@ -1,5 +1,10 @@
 """
-Módulo de validação e construção de ProductDTO a partir de dados brutos do formulário.
+Módulo de validação e construção dos DTOs de produto a partir dos dados
+brutos (strings) coletados nos formulários da GUI.
+
+Funções públicas:
+    - build_product_create_dto(): Valida o cadastro e monta um ProductCreateDTO.
+    - build_edit_product_dto(): Valida a edição e monta um novo ProductDTO.
 """
 
 from dataclasses import replace
@@ -10,20 +15,24 @@ from src.exceptions.exceptions import ValidationError
 from src.helpers.helpers import is_number, is_valid_string, sanitize_string
 
 
+# Campos do cadastro que devem conter valores numéricos.
 NUMBER_FIELDS = ["saldo_min", "cod_sku", "consumo_mensal"]
 
 
 def build_product_create_dto(raw_data: NewProductRawData) -> ProductCreateDTO:
     """
-    Valida os campos do formulário e constrói um ProductCreateDTO.
+    Valida os campos do formulário de cadastro e constrói um ProductCreateDTO.
+
+    Campos numéricos são validados com ``is_number`` e os de texto com
+    ``is_valid_string``. Textos são sanitizados (``strip`` + maiúsculas) e o
+    produto é criado sempre ativo (``product_status=1``).
 
     Args:
-        raw_data: Dicionário com os valores brutos coletados dos campos do formulário.
-            Chaves esperadas: name, minimun_balance, product_firm,
-            product_code_chb, consumption_monthly.
+        raw_data: Valores brutos do formulário. Chaves esperadas:
+            nome_produto, saldo_min, empresa, cod_sku e consumo_mensal.
 
     Returns:
-        ProductCreateDTO validado e sanitizado, pronto para persistência.
+        ProductCreateDTO validado e sanitizado, pronto para o ProductService.
 
     Raises:
         ValidationError: Se algum campo obrigatório estiver ausente ou inválido.
@@ -60,14 +69,21 @@ def build_edit_product_dto(raw_data_edit: EditProductRawData, original_product_d
     """
     Constrói uma nova versão do ProductDTO mesclando valores editados com os originais.
 
+    Apenas nome, empresa, saldo mínimo e status são editáveis. O status vira
+    1 quando ``ativo == "Ativo"`` e 0 em qualquer outro caso.
+
     Args:
-        raw_data_edit: Dicionário com os valores brutos coletados do formulário de edição.
+        raw_data_edit: Valores brutos coletados do formulário de edição.
         original_product_dto: ProductDTO original a ser editado.
 
     Returns:
         ProductDTO com os campos editáveis atualizados; demais campos herdados do original.
+
+    Raises:
+        ValidationError: Se nome ou empresa forem vazios/inválidos ou se o
+            saldo mínimo não for numérico.
     """
-    #Inicio das validações
+    # Validações dos campos editáveis
     if not is_valid_string(value=raw_data_edit["nome_produto"]):
         raise ValidationError("O campo Nome do Produto deve ser uma string válida!")
     

@@ -1,11 +1,14 @@
 """
 Módulo da tabela de produtos com alertas de estoque.
 
-Exibe uma lista rolável de produtos abaixo do saldo mínimo,
-com ícones de status e botão de edição por linha.
+Exibe uma linha (card) por produto, com ícone do nível de estoque e botão
+"Editar". Ao abrir mostra os produtos com estoque baixo e, depois, o
+resultado das buscas por nome.
 
 Métodos públicos:
     - initialization(): Popula a tabela com os produtos ou mensagem vazia.
+    - update_products_cards(): Substitui os cards exibidos.
+    - clear_products_cards(): Remove todos os cards.
 """
 
 from customtkinter import CTkButton, CTkFrame, CTkLabel
@@ -23,7 +26,7 @@ from src.exceptions.exceptions import BatchControlError
 
 class ProductTable(ScrollbarFrame):
     """
-    Tabela rolável de produtos com alertas de estoque.
+    Tabela de produtos com alertas de estoque.
 
     Args:
         master: Widget pai.
@@ -83,8 +86,14 @@ class ProductTable(ScrollbarFrame):
         """
         Cria uma linha (card) na tabela para cada produto da lista.
 
+        Os ícones cobrem ALERTA, CRITICO e NORMAL; para ``SEM_ESTOQUE`` não há
+        ícone definido.
+
         Returns:
             Lista de CTkFrame, um por produto, prontos para inserção na tabela.
+
+        Raises:
+            BatchControlError: Se algum produto estiver sem ``stock_level``.
         """
 
         TABLE_ICONS = {
@@ -145,7 +154,7 @@ class ProductTable(ScrollbarFrame):
         return product_cards
 
     def initialization(self) -> None:
-        """Popula a tabela com os produtos ou exibe mensagem quando a lista está vazia."""
+        """Popula a tabela com os produtos ou exibe mensagem quando a lista é None."""
         if self._products_to_view is not None:
             product_cards = self._create_cards_items()
 
@@ -175,8 +184,7 @@ class ProductTable(ScrollbarFrame):
 
         if self._products_to_view is not None:
             status_message = self._get_message_status()
-            #Antes de dar o comando de update verifica se há uma mensagem na tabela
-            #Caso haja, destrói a mesma
+            # Remove a mensagem informativa, se houver, antes de inserir os cards
 
             if status_message:
                 self._destroy_message_label()

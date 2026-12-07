@@ -1,3 +1,5 @@
+"""Pacote da tela de produtos: frames, tabela, filtro, estado e ProductController."""
+
 from .product_frame import ProductFrame
 from .new_product_frame import NewProductFrame
 from .edit_product_frame import EditProductFrame

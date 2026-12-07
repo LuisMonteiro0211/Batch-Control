@@ -1,3 +1,5 @@
+"""Funções auxiliares para carregar ícones de ``src/icons`` como CTkImage."""
+
 from PIL import Image
 from customtkinter import CTkImage 
 from pathlib import Path
@@ -6,14 +8,15 @@ from src.paths import icon_path
 
 def image_processing(file_name: Path, gap: int, size: tuple[int, int]) -> Image.Image:
     """
-    Processa uma imagem para adicionar um gap entre a imagem e a borda.
+    Redimensiona uma imagem e adiciona um espaço transparente à direita.
 
     Args:
-        file_name: Nome do arquivo da imagem.
-        gap: Tamanho do gap em pixels.
-        size: Tamanho da imagem em pixels.
+        file_name: Caminho completo do arquivo da imagem.
+        gap: Largura do espaço transparente, em pixels.
+        size: Tamanho da imagem redimensionada (largura, altura), em pixels.
+
     Returns:
-        Image: Imagem processada com o gap.
+        Image: Imagem RGBA com largura ``size[0] + gap``.
     """
     image: Image.Image = Image.open(file_name).convert("RGBA")
     image = image.resize(size, Image.Resampling.LANCZOS)
@@ -31,7 +34,7 @@ def icon_button(file_name: str, size: tuple[int, int], gap: int = 6) -> CTkImage
     Retorna um ícone para o botão já tratado com o tamanho informado.
 
     Args:
-        file_name: Nome do arquivo da imagem.
+        file_name: Nome do arquivo da imagem em ``src/icons``.
         size: Tamanho da imagem em pixels (largura, altura).
         gap: Espaço transparente à direita do ícone, em pixels.
 
@@ -48,10 +51,10 @@ def icon_button(file_name: str, size: tuple[int, int], gap: int = 6) -> CTkImage
 
 def resize_image(file_name: str, size: tuple[int, int]) -> CTkImage:
     """
-    Redimensiona uma imagem para o tamanho informado.
+    Redimensiona uma imagem para o tamanho informado, sem espaço extra.
 
     Args:
-        file_name: Nome do arquivo da imagem.
+        file_name: Nome do arquivo da imagem em ``src/icons``.
         size: Tamanho da imagem em pixels (largura, altura).
 
     Returns:

@@ -18,6 +18,8 @@ from src.forms.product_form_types import EditProductRawData
 from src.interface import SaveEditProductProtocol, DeleteProductProtocol
 from src.helpers.image_helper import resize_image
 from src.paths import ICONS_DIR
+
+# Coordenadas (em pixels) das três colunas e três linhas do formulário.
 PRIMEIRA_MARGEM_LABEL, SEGUNDA_MARGEM_LABEL, TERCEIRA_MARGEM_LABEL = 24, 230, 436
 PRIMEIRA_LINHA_LABEL, SEGUNDA_LINHA_LABEL, TERCEIRA_LINHA_LABEL = 24, 87, 150
 
@@ -34,6 +36,7 @@ class EditProductFrame(CTkFrame):
         product_dto: Dados do produto a ser editado.
         save_callback: Função chamada ao clicar em "Salvar Alterações".
         cancel_callback: Função chamada ao clicar em "Cancelar".
+        delete_callback: Função chamada pelo botão de exclusão com o ID do produto.
     """
 
     def __init__(

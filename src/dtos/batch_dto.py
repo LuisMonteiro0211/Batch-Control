@@ -1,8 +1,9 @@
 """
 Módulo de DTO de lote.
 
-Define a estrutura imutável para transporte de dados de lotes
-entre camadas (repository → service → GUI).
+Define a estrutura imutável para transporte de dados de lotes. Por
+enquanto só é produzida pelo formulário NewBatchFrame; ainda não há
+service nem repository de lotes.
 """
 
 from dataclasses import dataclass
@@ -13,10 +14,11 @@ from typing import Optional
 @dataclass(frozen=True)
 class BatchDTO:
     """
-    Dados completos de um lote para cadastro e persistência.
+    Dados de um lote digitados no formulário de cadastro.
 
-    Campos opcionais (id, created_at, updated_at) são preenchidos
-    apenas em lotes já existentes no banco.
+    Todos os campos de negócio são strings, exatamente como coletados dos
+    campos de entrada. Os campos opcionais (id, created_at, updated_at) são
+    reservados para lotes já existentes no banco.
     """
 
     batch: str

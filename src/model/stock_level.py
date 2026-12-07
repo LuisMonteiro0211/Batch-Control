@@ -1,6 +1,15 @@
+"""Módulo de classificação do nível de estoque de um produto."""
+
 from enum import Enum
 
 class StockLevel(Enum):
+    """
+    Níveis de estoque exibidos na ProductTable.
+
+    ``SEM_ESTOQUE`` está declarado, mas ``sort_level`` não o retorna: saldo
+    zero é classificado como ``CRITICO``.
+    """
+
     NORMAL = "NORMAL"
     ALERTA = "ALERTA"
     CRITICO = "CRITICO"
@@ -9,7 +18,8 @@ class StockLevel(Enum):
 
 def sort_level(current_stock: int, min_stock: int) -> StockLevel:
     """
-    Função de classificação de nível de estoque.
+    Classifica o nível de estoque a partir do saldo atual e do saldo mínimo.
+
     - Critico: Saldo zero ou saldo atual menor ou igual ao saldo mínimo.
     - Alerta: Saldo acima do mínimo e menor ou igual a 1,5 vezes o saldo mínimo.
     - Normal: Saldo acima de 1,5 vezes o saldo mínimo.

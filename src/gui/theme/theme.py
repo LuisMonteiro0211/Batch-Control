@@ -5,23 +5,22 @@ Centraliza cores, fontes e configurações de aparência. Toda a UI deve importa
 ao invés de usar código hardcoded.
 
 Uso recomendado:
-from theme import COLORS, FONTS, SETTINGS
+    >>> from src.gui.theme import COLORS, FONTS
+    >>> frame.configure(
+    ...     fg_color=COLORS.fundo_primario,
+    ...     border_width=1,
+    ...     border_color=COLORS.bordas,
+    ... )
+    >>> CTkButton(
+    ...     master=frame,
+    ...     text="Botão",
+    ...     font=FONTS.botao_primario,
+    ...     fg_color=COLORS.botao_principal,
+    ...     hover_color=COLORS.botao_selecionado,
+    ...     text_color=COLORS.texto_principal,
+    ... )
 
-frame.configure(
-    fg_color=COLORS.fundo_primario,
-    border_width=1,
-    border_color=COLORS.bordas
-)
-
-ctk.CtkButton(
-    master=frame,
-    text="Botão",
-    font=FONTS.botao_primario,
-    fg_color=COLORS.botao_principal,
-    hover_color=COLORS.botao_selecionado,
-    text_color=COLORS.texto_principal,
-    command=lambda: print("Botão clicado")
-)
+Observação: FONTS só pode ser acessado depois que a janela raiz (CTk) existir.
 """
 
 from dataclasses import dataclass
@@ -29,6 +28,8 @@ from customtkinter import CTkFont
 
 @dataclass(frozen=True)
 class Colors:
+    """Paleta de cores (hexadecimal) do tema escuro da aplicação."""
+
     fundo_primario: str = "#1A1A1A"
     fundo_secundario: str = "#242424"
     elevado: str = "#2E2E2E"
@@ -48,6 +49,8 @@ class Colors:
 
 @dataclass(frozen=True)
 class _FontSpec:
+    """Especificação de uma fonte: família, tamanho e peso."""
+
     family: str
     size: int
     weight: str = "normal"
@@ -69,6 +72,12 @@ class Fontes:
         self._cache: dict[str, CTkFont] = {}
 
     def __getattr__(self, name: str) -> CTkFont:
+        """
+        Retorna a CTkFont do nome pedido, criando-a e guardando em cache no primeiro acesso.
+
+        Raises:
+            AttributeError: Se o nome não estiver em ``_FONT_SPECS``.
+        """
         if name not in self._FONT_SPECS:
             raise AttributeError(f"Fonte '{name}' não definida no tema.")
         if name not in self._cache:
@@ -82,6 +91,8 @@ class Fontes:
 
 @dataclass(frozen=True)
 class Settings:
+    """Configurações gerais de aparência. Ainda não é lida por nenhum módulo."""
+
     tema: str = "dark"
 
 COLORS = Colors()

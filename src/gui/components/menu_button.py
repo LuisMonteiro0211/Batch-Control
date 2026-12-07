@@ -1,24 +1,18 @@
 """
-Módulo para criação dos botões do menu lateral.
-Esse módulo inclui ações de mouse sobre o botão, como hover, enter e leave.
-Já inclui a imagem do botão e o texto.
+Módulo dos botões do menu lateral (sidebar).
+
+Cada botão tem texto, ícone habilitado/desabilitado e efeito de hover
+(eventos ``<Enter>``/``<Leave>``) enquanto não está selecionado.
 
 Métodos públicos:
     - select(): Muda o estado do botão para selecionado.
-    - deselect(): Muda o estado do botão para deselecionado.
-
-Métodos privados:
-    - _on_mouse_enter(): Método para configurar aparênca do botão quando é identificado que o mouse está sobre ele.
-    - _on_mouse_leave(): Método para configurar aparênca do botão quando é identificado que o mouse saiu de cima dele.
+    - deselect(): Muda o estado do botão para não selecionado.
 
 Uso recomendado:
     >>> from src.gui.components.menu_button import MenuButton
-
-    >>> btn = MenuButton(master, text="Botão", command=lambda: print("Botão clicado"))
+    >>> btn = MenuButton(master, text="Produtos", name_icon="produtos", command=callback)
     >>> btn.pack(pady=20)
-
     >>> btn.select()
-    >>> btn.deselect()
     >>> btn.deselect()
 """
 
@@ -29,11 +23,13 @@ from typing import Callable
 
 class MenuButton(CTkButton):
     """
-    Classe para criação dos botões do menu lateral.
+    Botão do menu lateral com estados selecionado/não selecionado.
 
     Args:
         master: Widget pai do botão.
         text: Texto do botão.
+        name_icon: Prefixo do ícone em ``src/icons``; são carregados
+            ``<name_icon>_habilitado.png`` e ``<name_icon>_desabilitado.png``.
         command: Função a ser executada quando o botão for clicado.
     """
 
@@ -62,7 +58,7 @@ class MenuButton(CTkButton):
         self.bind("<Leave>", self._on_mouse_leave)
 
     def _on_mouse_enter(self, event):
-        "Método para configurar aparênca do botão quando é identificado que o mouse está sobre ele."
+        """Destaca o fundo do botão quando o mouse entra (se não estiver selecionado)."""
         if not self._is_selected:
             self.configure(
                 fg_color=COLORS.elevado,
@@ -70,7 +66,7 @@ class MenuButton(CTkButton):
             )
 
     def _on_mouse_leave(self, event):
-        "Método para configurar aparênca do botão quando é identificado que o mouse saiu de cima dele."
+        """Restaura o fundo transparente quando o mouse sai (se não estiver selecionado)."""
         if not self._is_selected:
             self.configure(
                 fg_color=COLORS.transparente,
@@ -78,7 +74,7 @@ class MenuButton(CTkButton):
             )
 
     def select(self):
-        "API pública para mudar o estado do botão para selecionado."
+        """Marca o botão como selecionado e troca para o ícone habilitado."""
 
         self._is_selected = True
 
@@ -89,7 +85,7 @@ class MenuButton(CTkButton):
         )
 
     def deselect(self):
-        "API pública para mudar o estado do botão para deselecionado."
+        """Marca o botão como não selecionado e volta ao ícone desabilitado."""
 
         self._is_selected = False
         self.configure(
