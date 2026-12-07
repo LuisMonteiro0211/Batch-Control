@@ -1,10 +1,13 @@
 """Testes da validação e construção de DTOs em ``src.forms.product_form``."""
 
-from src.forms.product_form import build_product_dto, build_edit_product_dto
-from src.dtos.product_dto import ProductDTO
-from src.exceptions.exceptions import ValidationError
-from src.forms.product_form_types import NewProductRawData, EditProductRawData
+from datetime import datetime
+
 import pytest
+
+from src.dtos.product_dto import ProductCreateDTO, ProductDTO
+from src.exceptions.exceptions import ValidationError
+from src.forms.product_form import build_edit_product_dto, build_product_create_dto
+from src.forms.product_form_types import EditProductRawData, NewProductRawData
 
 def test_sucess_build_product_dto():
     """Dados válidos geram um DTO com nome sanitizado e saldo mínimo inteiro."""
@@ -15,9 +18,9 @@ def test_sucess_build_product_dto():
         "cod_sku": "1001",
         "consumo_mensal": "150.5",
     }
-    product_dto: ProductDTO = build_product_dto(raw_data)
+    product_dto: ProductCreateDTO = build_product_create_dto(raw_data)
     assert product_dto is not None
-    assert product_dto.name == "Paracetamol 500Mg"
+    assert product_dto.name == "PARACETAMOL 500MG"
     assert product_dto.minimun_balance == 100
 
 def test_error_build_product_dto_name_invalid():
@@ -30,7 +33,7 @@ def test_error_build_product_dto_name_invalid():
         "consumo_mensal": "150.5",
     }
     with pytest.raises(ValidationError):
-        build_product_dto(raw_data)
+        build_product_create_dto(raw_data)
 
 def test_error_build_product_dto_minimun_balance_invalid():
     """Saldo mínimo não numérico gera ValidationError."""
@@ -42,7 +45,7 @@ def test_error_build_product_dto_minimun_balance_invalid():
         "consumo_mensal": "150.5",
     }
     with pytest.raises(ValidationError):
-        build_product_dto(raw_data)
+        build_product_create_dto(raw_data)
 
 def test_error_build_product_dto_product_firm_invalid():
     """Empresa não textual gera ValidationError."""
@@ -54,7 +57,7 @@ def test_error_build_product_dto_product_firm_invalid():
         "consumo_mensal": "150.5",
     }
     with pytest.raises(ValidationError):
-        build_product_dto(raw_data)
+        build_product_create_dto(raw_data)
 
 def test_error_build_product_dto_product_code_chb_invalid():
     """Código CHB não numérico gera ValidationError."""
@@ -66,7 +69,7 @@ def test_error_build_product_dto_product_code_chb_invalid():
         "consumo_mensal": "150.5",
     }
     with pytest.raises(ValidationError):
-        build_product_dto(raw_data)
+        build_product_create_dto(raw_data)
 
 def test_error_build_product_dto_consumption_monthly_invalid():
     """Consumo mensal não numérico gera ValidationError."""
@@ -78,7 +81,7 @@ def test_error_build_product_dto_consumption_monthly_invalid():
         "consumo_mensal": "Aaaaa",
     }
     with pytest.raises(ValidationError):
-        build_product_dto(raw_data)
+        build_product_create_dto(raw_data)
 
 def test_error_build_product_dto_all_fields_invalid():
     """Ausência da chave nome_produto e empresa inválida geram ValidationError."""
@@ -90,7 +93,7 @@ def test_error_build_product_dto_all_fields_invalid():
         "consumo_mensal": "150.5",
     }
     with pytest.raises(ValidationError):
-        build_product_dto(raw_data)
+        build_product_create_dto(raw_data)
 
 def test_error_space_in_name():
     """Nome só com espaços gera ValidationError."""
@@ -102,7 +105,7 @@ def test_error_space_in_name():
         "consumo_mensal": "150.5",
     }
     with pytest.raises(ValidationError):
-        build_product_dto(raw_data)
+        build_product_create_dto(raw_data)
 
 def test_error_space_in_product_firm():
     """Empresa só com espaços gera ValidationError."""
@@ -114,7 +117,7 @@ def test_error_space_in_product_firm():
         "consumo_mensal": "150.5",
     }
     with pytest.raises(ValidationError):
-        build_product_dto(raw_data)
+        build_product_create_dto(raw_data)
 
 def test_error_space_in_product_code_chb():
     """Código CHB só com espaços gera ValidationError."""
@@ -126,7 +129,7 @@ def test_error_space_in_product_code_chb():
         "consumo_mensal": "150.5",
     }
     with pytest.raises(ValidationError):
-        build_product_dto(raw_data)
+        build_product_create_dto(raw_data)
 
 def test_error_empty_in_name():
     """Nome vazio gera ValidationError."""
@@ -138,7 +141,7 @@ def test_error_empty_in_name():
         "consumo_mensal": "150.5",
     }
     with pytest.raises(ValidationError):
-        build_product_dto(raw_data)
+        build_product_create_dto(raw_data)
 
 
 # ------------------------------------------------------------------------------------------------
@@ -152,6 +155,9 @@ original_product_dto: ProductDTO = ProductDTO(
     product_code_chb=1001,
     consumption_monthly=150.5,
     product_status=1,
+    id=1,
+    created_at=datetime(2024, 1, 1),
+    updated_at=datetime(2024, 1, 1),
 )
 
 def test_sucess_build_edit_product_dto():
@@ -169,9 +175,9 @@ def test_sucess_build_edit_product_dto():
     )
 
     assert edited_product_dto is not None
-    assert edited_product_dto.name == "Paracetamol 1Gm"
+    assert edited_product_dto.name == "PARACETAMOL 1GM"
     assert edited_product_dto.minimun_balance == 200
-    assert edited_product_dto.product_firm == "Farmácia 2"
+    assert edited_product_dto.product_firm == "FARMÁCIA 2"
     assert edited_product_dto.product_code_chb == 1001
     assert edited_product_dto.consumption_monthly == 150.5
     assert edited_product_dto.product_status == 0

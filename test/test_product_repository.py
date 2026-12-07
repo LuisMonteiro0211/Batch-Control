@@ -5,7 +5,7 @@
 
 import pytest
 
-from src.exceptions import DuplicateSkuError, ProductNotFoundError
+from src.exceptions import DuplicateSkuError
 from src.model.product import Product
 from src.repository.product_repository import ProductRepository
 from src.repository.types_repository import FullProductData, ProductCardDict
@@ -73,15 +73,14 @@ def test_create_product_sku_duplicado():
 
     assert exc_info.value.cod_sku == 1001
 
-def test_delete_product_nao_encontrado():
-    """delete de um ID inexistente deve lançar ProductNotFoundError."""
-    with pytest.raises(ProductNotFoundError, match="ID 99999"):
-        test_product_repository.delete(99999)
+def test_delete_product_id_inexistente_retorna_zero_sem_excecao():
+    assert test_product_repository.delete(99999) == 0
 
-def test_update_product_nao_encontrado():
-    """update de um ID inexistente deve lançar ProductNotFoundError."""
-    with pytest.raises(ProductNotFoundError, match="ID 99999"):
-        test_product_repository.update(99999, [("nome_produto", "Novo nome")])
+
+def test_update_product_id_inexistente_retorna_zero_sem_excecao():
+    assert (
+        test_product_repository.update(99999, [("nome_produto", "Novo nome")]) == 0
+    )
 
 def test_update_product_sku_duplicado():
     """update para um SKU já usado lança DuplicateSkuError com o código em ``cod_sku``."""
