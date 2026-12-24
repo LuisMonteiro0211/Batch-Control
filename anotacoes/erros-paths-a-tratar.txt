@@ -1,0 +1,19 @@
+ERROS A TRATAR - PATHS / SETTINGS
+
+1. Caminho do .env mal escrito (replace_path)
+   - Caminho relativo: muda conforme a pasta de onde o app é aberto.
+   - Caminho com "~": o Path não expande sozinho (usar .expanduser()).
+   - Espaços sobrando no valor (usar .strip()).
+   - Tratamento: recusar caminho que não seja absoluto, com mensagem que cite a variável.
+   - Decidir: BATCH_CONTROL_DB deve ser uma pasta (data_base é pasta), hoje o .env passa um arquivo.
+
+2. Pasta que não pode ser criada (mkdir)
+   - Causas: sem permissão, arquivo com o mesmo nome, pendrive/rede desconectado.
+   - Tratamento: um único "except OSError" -> BootloaderError (como já é feito em _ensure_app_dirs).
+   - Ajustar: criar as pastas finais (depois da sobrescrita do .env), nos dois modos (dev e prod).
+     Hoje só as pastas padrão de produção são criadas.
+
+3. Erro aparecer para o usuário (main.py)
+   - get_path() roda antes da splash: se falhar no executável, o app fecha sem mostrar nada.
+   - Tratamento: envolver get_path() em try/except BatchControlError e chamar
+     FactoryInteractionWindow.error_window.
