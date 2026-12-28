@@ -107,7 +107,8 @@ Batch-Control/
 │   ├── helpers/              # Conversões, validações e utilitários de imagem
 │   └── icons/                # Ícones PNG da interface
 ├── test/                     # Testes pytest
-└── docs/                     # Documentação detalhada
+├── docs/                     # Documentação detalhada
+└── anotacoes/                # Notas, guias e relatórios
 ```
 
 ## Arquitetura em camadas
@@ -129,6 +130,7 @@ Detalhes, diagramas e fluxos em [docs/arquitetura.md](docs/arquitetura.md).
 - [docs/arquitetura.md](docs/arquitetura.md): camadas, inicialização e fluxos de produto.
 - [docs/modelo-de-dados.md](docs/modelo-de-dados.md): tabelas, views, triggers e mapeamento para os DTOs.
 - [docs/padroes.md](docs/padroes.md): convenção de commits, docstrings, exceções e DTOs.
+- [anotacoes/README.md](anotacoes/README.md): notas, guias em PDF/Markdown e relatórios.
 
 ## Status e roadmap
 
@@ -142,7 +144,7 @@ Em desenvolvimento (versão `0.1.0`).
 - **Compatibilidade de versão:** `src/bootstrap/loader.py` anota `Callable[[str, float]]` (sem tipo de retorno). Até o Python 3.13 essa anotação é avaliada na definição da função e deve lançar `TypeError`; no 3.14 as anotações são avaliadas sob demanda. Isso ainda não foi testado em versões anteriores à 3.14.
 - **Testes:** a suíte precisa ser atualizada (veja [Como rodar os testes](#como-rodar-os-testes)).
 
-Pendências registradas pelo autor: [TODO.md](TODO.md).
+Pendências registradas pelo autor: [anotacoes/TODO.md](anotacoes/TODO.md).
 
 ## Licença
 
