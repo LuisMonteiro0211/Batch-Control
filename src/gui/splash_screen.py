@@ -13,11 +13,11 @@ Métodos públicos:
 from typing import Optional
 from customtkinter import CTk, CTkImage, CTkLabel, CTkProgressBar
 from PIL import Image
-from src.exceptions import BatchControlError
+from src.exceptions import BatchControlError, BootloaderError
 from src.gui.theme import COLORS, FONTS
 from src.bootstrap.loader import Loader
 from src.bootstrap import AppContext
-from src.paths import icon_path
+from src.paths import icon_path, BatchControlPath
 
 class SplashScreen(CTk):
     """
@@ -28,7 +28,8 @@ class SplashScreen(CTk):
     fechamento da janela.
     """
 
-    def __init__(self):
+    def __init__(self,
+    batch_control_paths: BatchControlPath):
         super().__init__()
         self._icon_image = CTkImage(
             light_image=Image.open(
@@ -37,7 +38,9 @@ class SplashScreen(CTk):
             size=(120, 53)
         )
         self._setup_ui()
-        self._loader: Loader = Loader(on_progress=self._on_progress)
+        self._loader: Loader = Loader(on_progress=self._on_progress,
+        batch_control_path=batch_control_paths)
+
         self.context: Optional[AppContext] = None
         self.after(100, self.start)
         self._error: Optional[BatchControlError] = None
@@ -133,8 +136,3 @@ class SplashScreen(CTk):
             BatchControlError ou None se o carregamento foi bem-sucedido.
         """
         return self._error
-
-if __name__ == "__main__":
-    app = SplashScreen()
-    app.mainloop()
-    print("Contexto: ", app.context)

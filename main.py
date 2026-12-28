@@ -9,13 +9,11 @@ bytecode (``__pycache__``) é desativada antes dos imports do projeto.
 """
 
 import sys
-
 sys.dont_write_bytecode = True
-
+from src.paths import get_path
 from src.gui.app import BatchControlApp
 from src.gui.splash_screen import SplashScreen
 from src.gui.interaction_window import FactoryInteractionWindow
-
 
 def main() -> None:
     """
@@ -25,12 +23,14 @@ def main() -> None:
     apenas uma janela de erro é exibida e a aplicação não é aberta; caso
     contrário, o AppContext carregado é entregue ao BatchControlApp.
     """
-    splash = SplashScreen()
+
+    batch_path = get_path()
+    splash = SplashScreen(batch_control_paths=batch_path)
     splash.mainloop()
 
     splash_error = splash.get_error()
 
-    if splash_error  is not None:
+    if splash_error is not None:
         FactoryInteractionWindow.error_window(master=None, message=str(splash_error))
 
     else:
