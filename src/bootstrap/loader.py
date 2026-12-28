@@ -5,13 +5,15 @@ Instancia repositório e serviços, carrega os dados iniciais e informa o
 progresso de cada etapa por callback.
 """
 
-from typing import Callable, List
+from typing import List
 from src.bootstrap.app_context import AppContext
 from src.bootstrap.app_service import AppServices
 from src.exceptions import BootloaderError
+from src.interface import LoaderProgressProtocol
 from src.service.product_service import ProductService
 from src.repository.product_repository import ProductRepository
 from src.dtos.product_dto import ProductCardDTO
+from src.paths import have_env_file, prepare_environment, BatchControlPath
 
 # Banco usado pela aplicação. Hoje aponta para o banco de testes, que é o
 # único em data/ que possui as views exigidas pelo ProductRepository.
@@ -25,9 +27,11 @@ class Loader:
             exibir e o progresso (0 a 1) ao fim dela.
     """
 
-    def __init__(self, on_progress: Callable[[str, float]]) -> None:
-        self._on_progress: Callable[[str, float]] = on_progress
+    def __init__(self, on_progress: LoaderProgressProtocol, 
+        batch_control_path: BatchControlPath) -> None:
+        self._on_progress: LoaderProgressProtocol = on_progress
         self.context: AppContext = AppContext()
+        self.batch_control_path: BatchControlPath = batch_control_path
 
     def run(self) -> AppContext:
         """
@@ -65,6 +69,17 @@ class Loader:
             step_function()
 
         return self.context
+
+    def _make_dir(self):
+        prepare_environment()
+
+    def _env_configs(self):
+        env_file = have_env_file(
+            current_path=self.batch_control_path
+        )
+
+        if env_file:
+            self.batch_control_path = env_file
 
     def _step_connect(self):
         """Cria o repositório e o serviço de produtos e registra no contexto."""
