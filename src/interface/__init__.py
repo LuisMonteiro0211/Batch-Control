@@ -2,4 +2,9 @@
 
 from .entity import Entity
 
-from .protocols import SaveEditProductProtocol, DeleteProductProtocol, SearchProductByNameProtocol
+from .protocols import (
+    SaveEditProductProtocol,
+    DeleteProductProtocol,
+    SearchProductByNameProtocol,
+    LoaderProgressProtocol,
+)
