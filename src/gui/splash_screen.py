@@ -26,6 +26,9 @@ class SplashScreen(CTk):
     Agenda o Loader para 100 ms após a criação (na própria thread da GUI,
     via ``after``) e disponibiliza o contexto ou o erro capturado após o
     fechamento da janela.
+
+    Args:
+        batch_control_paths: Caminhos da execução, repassados ao Loader.
     """
 
     def __init__(self,

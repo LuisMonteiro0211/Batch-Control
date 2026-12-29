@@ -100,7 +100,7 @@ Fluxo de tratamento:
 | Forms | Lança `ValidationError` com mensagem pronta para o usuário. |
 | Service | Lança erros de regra de negócio (`DuplicateSkuError`, `ProductHasBalanceError`, `NoChangesError`, `ProductNotFoundError`) e repassa os do repositório. |
 | Controller | Captura as exceções específicas e mostra `str(e)` em `FactoryInteractionWindow.error_window`. |
-| Boot | `SplashScreen.start` captura qualquer `BatchControlError` do Loader; `main.py` exibe a janela de erro e não abre a aplicação. |
+| Boot | `SplashScreen.start` captura qualquer `BatchControlError` do Loader; `main.py` exibe a janela de erro e não abre a aplicação. `get_path()` roda antes da splash e não tem esse tratamento. |
 
 Para importar: `from src.exceptions import ...` cobre as exceções de uso comum. `InvalidDateError` e `NoSearchValueError` só estão disponíveis em `src.exceptions.exceptions`.
 

@@ -28,6 +28,7 @@ A interface é feita em CustomTkinter e os dados ficam em um banco SQLite local.
 | Python ≥ 3.10 (declarado no `pyproject.toml`) | Linguagem |
 | [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter) 5.2.2 | Interface gráfica (sobre Tkinter) |
 | Pillow ≥ 10 | Carregamento e redimensionamento de ícones |
+| python-dotenv 1.2.4 | Leitura do `.env` |
 | SQLite (`sqlite3` da biblioteca padrão) | Banco de dados local |
 | pytest ≥ 8 | Testes |
 
@@ -45,16 +46,18 @@ Na raiz do repositório:
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"            # instala customtkinter, pillow e pytest
+pip install -e ".[dev]"            # instala customtkinter, pillow, python-dotenv e pytest
 ```
 
-O `requirements.txt` lista só `customtkinter`, `darkdetect` e `packaging` e **não inclui Pillow nem pytest**. Se for usá-lo, instale-os junto:
+O `requirements.txt` lista só `customtkinter`, `darkdetect`, `packaging` e `python-dotenv` e **não inclui Pillow nem pytest**. Se for usá-lo, instale-os junto:
 
 ```bash
 pip install -r requirements.txt pillow pytest
 ```
 
 ## Como rodar
+
+> **Nesta versão a aplicação não abre:** `data/connection_db.py` ainda importa `data_path`, que foi removida de `src/paths.py`, e o programa termina com `ImportError`.
 
 ```bash
 python main.py
@@ -63,6 +66,23 @@ python main.py
 Rode a partir da raiz do repositório, para que os imports `src.*` e `data.*` funcionem. O `.vscode/launch.json` já traz configurações de execução e depuração.
 
 O banco usado pela aplicação é definido em `src/bootstrap/loader.py` (`DATABASE_NAME`). Hoje ele aponta para `data/test_batch_control.db`, porque é o único banco em `data/` que tem as views exigidas pelo repositório (veja [docs/modelo-de-dados.md](docs/modelo-de-dados.md)).
+
+### Pastas e `.env`
+
+| Modo | Quando | Raiz | Dados | Log |
+|---|---|---|---|---|
+| Desenvolvimento | `python main.py` | repositório | `data/` | `log/` |
+| Produção | executável empacotado (`sys.frozen`) | `$XDG_DATA_HOME/BatchControlApp` (padrão: `~/.local/share/BatchControlApp`) | `data/` na raiz | `log/` na raiz |
+
+O `.env` (modelo em [.env.example](.env.example)) foi pensado para trocar as pastas de dados e de log:
+
+| Variável | Valor |
+|---|---|
+| `BATCH_CONFIG` | `1` para usar as duas variáveis abaixo. Ausente ou com outro valor, inclusive `0`, `have_env_file` lança `BootloaderError` |
+| `BATCH_CONTROL_DB` | Pasta de dados: caminho absoluto de uma pasta existente, não de um arquivo. Vazio mantém a padrão |
+| `BATCH_CONTROL_LOG` | Pasta de log, com as mesmas regras |
+
+> A leitura do `.env` e a criação das pastas já existem no `Loader` (`_env_configs` e `_make_dir`), mas `Loader.run()` ainda não as chama. Por enquanto, alterar o `.env` não tem efeito na aplicação. Detalhes em [docs/arquitetura.md](docs/arquitetura.md#caminhos-e-configuração).
 
 ## Como rodar os testes
 
@@ -74,7 +94,13 @@ O `pyproject.toml` já configura `pythonpath = ["."]` e `testpaths = ["test"]`.
 
 Observações:
 - Os testes usam o banco real `data/test_batch_control.db`. `test_create_product` insere e remove um produto, o que altera o arquivo do banco.
-- **Parte da suíte está desatualizada em relação ao código:** `test_product_forms.py` importa `build_product_dto`, que não existe mais, e interrompe a coleta. Com `--continue-on-collection-errors`, há falhas em `test_helpers.py`, `test_product_lower.py` e `test_product_repository.py`. Hoje passam apenas os testes de conexão e parte dos testes do repositório.
+- **A suíte completa não é coletada:** `test/conftest.py` importa o repositório, que falha pela falta de `data_path` (veja [Como rodar](#como-rodar)).
+- Os testes de caminhos e do Loader rodam sem o `conftest.py`:
+
+  ```bash
+  python -m pytest --noconftest test/test_paths.py test/test_loader_env.py
+  ```
+- `test_product_forms.py` também está desatualizado: importa `build_product_dto`, que não existe mais.
 
 ## Estrutura de pastas
 
@@ -88,7 +114,8 @@ Batch-Control/
 │   ├── batch_control.db      # Banco sem as views exigidas pelo código
 │   └── test_batch_control.db # Banco com dados de exemplo e views (usado pela app e pelos testes)
 ├── src/
-│   ├── paths.py              # Caminhos absolutos (ícones e dados)
+│   ├── paths.py              # Caminhos por modo (dev/prod), ícones e .env
+│   ├── settings/             # Modo de execução (dev/prod)
 │   ├── bootstrap/            # Loader, AppContext, AppServices, DashboardData
 │   ├── gui/                  # Janelas, controllers e componentes CustomTkinter
 │   │   ├── app.py            # BatchControlApp (janela principal)
@@ -141,7 +168,8 @@ Em desenvolvimento (versão `0.1.0`).
 - **Lotes a vencer no dashboard:** o `Loader` reserva `expiring_batches`, mas ainda atribui uma lista vazia.
 - **Movimentações:** a tabela `movimentacao` existe no banco, sem código que a use.
 - **Banco de produção:** `data/batch_control.db` não tem as views `products_information`, `products_card` e `saldo_produto`; por isso a aplicação usa o banco de testes.
-- **Compatibilidade de versão:** `src/bootstrap/loader.py` anota `Callable[[str, float]]` (sem tipo de retorno). Até o Python 3.13 essa anotação é avaliada na definição da função e deve lançar `TypeError`; no 3.14 as anotações são avaliadas sob demanda. Isso ainda não foi testado em versões anteriores à 3.14.
+- **Caminhos e `.env`:** falta ligar `_make_dir` e `_env_configs` ao `Loader.run()`, usar `BatchControlPath` na conexão com o banco e substituir `data_path` em `data/connection_db.py`.
+- **Compatibilidade de versão:** a aplicação ainda não foi testada em versões do Python anteriores à 3.14.
 - **Testes:** a suíte precisa ser atualizada (veja [Como rodar os testes](#como-rodar-os-testes)).
 
 Pendências registradas pelo autor: [anotacoes/TODO.md](anotacoes/TODO.md).

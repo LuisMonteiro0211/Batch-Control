@@ -25,6 +25,8 @@ class Loader:
     Args:
         on_progress: Callback chamado antes de cada etapa com a mensagem a
             exibir e o progresso (0 a 1) ao fim dela.
+        batch_control_path: Caminhos padrão da execução. Só
+            ``_env_configs`` os altera; o repositório ainda não os usa.
     """
 
     def __init__(self, on_progress: LoaderProgressProtocol, 
@@ -43,6 +45,9 @@ class Loader:
             2. Carrega os cards de produtos com estoque baixo.
             3. Define a lista de lotes a vencer (ainda vazia).
             4. Verifica se os serviços necessários à interface existem.
+
+        ``_make_dir`` e ``_env_configs`` ainda não fazem parte da sequência:
+        as pastas não são criadas e o ``.env`` não é lido na inicialização.
 
         Returns:
             AppContext: Contexto preenchido com serviços e dados do dashboard.
@@ -71,9 +76,11 @@ class Loader:
         return self.context
 
     def _make_dir(self):
+        """Cria as pastas do usuário no modo produção; ainda não é chamado por ``run``."""
         prepare_environment()
 
     def _env_configs(self):
+        """Aplica as pastas do ``.env`` aos caminhos; ainda não é chamado por ``run``."""
         env_file = have_env_file(
             current_path=self.batch_control_path
         )

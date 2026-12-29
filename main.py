@@ -19,6 +19,9 @@ def main() -> None:
     """
     Exibe a splash de carregamento e, em seguida, a janela principal.
 
+    Os caminhos são resolvidos por ``get_path`` antes da splash; um erro
+    nesse ponto não é tratado e encerra o programa sem janela de erro.
+
     A SplashScreen executa o Loader. Se ele falhar com um BatchControlError,
     apenas uma janela de erro é exibida e a aplicação não é aberta; caso
     contrário, o AppContext carregado é entregue ao BatchControlApp.

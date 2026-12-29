@@ -37,7 +37,7 @@ flowchart TD
 | Repository | `src/repository` | SQL parametrizado, tradução de erros do SQLite, retorno em `TypedDict` | Não aplica regra de negócio |
 | Dados | `data/connection_db.py` | Abre conexão, faz commit/rollback e fecha | — |
 
-Componentes de apoio usados por várias camadas: `src/dtos`, `src/exceptions`, `src/helpers`, `src/model`, `src/interface` (contrato `Entity` e protocols dos callbacks) e `src/paths.py`.
+Componentes de apoio usados por várias camadas: `src/dtos`, `src/exceptions`, `src/helpers`, `src/model`, `src/interface` (contrato `Entity` e protocols dos callbacks), `src/settings` (modo de execução) e `src/paths.py` (caminhos).
 
 ### Inversão de dependência na GUI
 
@@ -52,12 +52,16 @@ Os frames não importam o controller. O `ProductController` cria o `ProductFrame
 ```mermaid
 sequenceDiagram
     participant M as main.py
+    participant P as src/paths.py
     participant S as SplashScreen
     participant L as Loader
     participant PS as ProductService
     participant A as BatchControlApp
 
-    M->>S: SplashScreen() + mainloop()
+    M->>P: get_path()
+    P-->>M: BatchControlPath (dev ou prod)
+    M->>S: SplashScreen(batch_control_paths) + mainloop()
+    S->>L: Loader(on_progress, batch_control_path)
     S->>L: after(100 ms) → run()
     L->>L: _step_connect: ProductRepository + ProductService
     L->>PS: get_cards_low_stock()
@@ -77,6 +81,36 @@ sequenceDiagram
 - O Loader roda na thread da GUI (agendado por `after`), não em background. O redesenho da splash é forçado com `update()` a cada etapa.
 - `AppContext` carrega `services.product` e `dashboard_data.low_stock_products`, que vira a lista inicial da tabela de produtos.
 - `ProductService.get_cards_low_stock` lança `ProductNotFoundError` quando nenhum produto está na faixa de estoque baixo. O Loader não trata esse caso, então a aplicação não abre com um banco sem produtos nessa situação.
+
+- `get_path()` roda antes da splash, fora do tratamento de erros: uma falha ali encerra o programa sem janela de erro.
+- **Estado atual:** `data/connection_db.py` ainda importa `data_path`, removida de `src/paths.py`. Por isso `main.py` falha com `ImportError` já nos imports; o fluxo acima descreve o código da inicialização, que só volta a executar quando essa dependência for resolvida.
+
+### Caminhos e configuração
+
+`src/settings` descobre o modo de execução e não importa `src/paths.py`; a dependência é só no sentido contrário. `src/paths.py` monta um `BatchControlPath` (`root`, `data_base`, `log`), imutável.
+
+| Função | O que faz | Chamada na inicialização? |
+|---|---|---|
+| `get_path` | Caminhos padrão do modo atual, em cache. Não lê o `.env` nem cria pastas | Sim, por `main.py` |
+| `prepare_environment` | Em produção, cria as pastas do usuário. Em desenvolvimento, não cria nada | Não: `Loader._make_dir` existe, mas está fora de `run()` |
+| `have_env_file` | Carrega o `.env` e troca as pastas de dados e de log | Não: `Loader._env_configs` existe, mas está fora de `run()` |
+
+Fluxo de `have_env_file`:
+
+```mermaid
+flowchart TD
+    A["load_dotenv(env_path())"] --> B{"BATCH_CONFIG vale 1?"}
+    B -->|"Não, ou ausente"| E[BootloaderError]
+    B -->|Sim| C{"BATCH_CONTROL_DB ou<br/>BATCH_CONTROL_LOG preenchida?"}
+    C -->|Não| D[Mantém os caminhos recebidos]
+    C -->|Sim| F{"Pasta absoluta e existente?"}
+    F -->|Não| E
+    F -->|Sim| G[Novo BatchControlPath com as pastas trocadas]
+```
+
+- Variáveis já definidas no ambiente têm prioridade sobre as do `.env`.
+- `BATCH_CONFIG` precisa valer `1`. Ausência ou qualquer outro valor, inclusive `0`, lança `BootloaderError`. A regra fica apenas em `src/paths.py` (`_value_is_valid` e `have_env_file`).
+- O `BatchControlPath` guardado no Loader ainda não chega ao repositório, que recebe só o nome do banco (`DATABASE_NAME`).
 
 ## Navegação
 
