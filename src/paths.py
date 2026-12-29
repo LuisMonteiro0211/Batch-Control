@@ -1,9 +1,19 @@
 """
-Caminhos absolutos do projeto.
+Módulo dos caminhos absolutos do projeto.
 
 No desenvolvimento, raiz, dados e log ficam no repositório.
-Na produção, dados e log ficam na pasta de dados do usuário.
-Ícones e bancos são encontrados sem depender do diretório atual.
+Na produção, os três ficam na pasta de dados do usuário.
+Os caminhos não dependem do diretório atual.
+
+Funções públicas:
+    - get_path(): Caminhos padrão do modo atual (resultado em cache).
+    - have_env_file(): Lê o ``.env`` e troca as pastas de dados e de log.
+    - prepare_environment(): Cria as pastas do usuário no modo produção.
+    - icon_path() e env_path(): Localizam os ícones e o ``.env``.
+
+Observações:
+    - ``get_path`` não lê o ``.env`` nem cria pastas. Isso cabe a
+      ``have_env_file`` e a ``prepare_environment``.
 """
 
 from dataclasses import dataclass, replace
@@ -15,7 +25,7 @@ from enum import Enum
 
 from dotenv import load_dotenv
 from src.exceptions import BootloaderError
-from src.settings import BatchMode, RunContext, batch_mode, detect_run_mode
+from src.settings import BatchMode, detect_run_mode
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SRC_DIR = PROJECT_ROOT / "src"
@@ -23,6 +33,16 @@ ICONS_DIR = SRC_DIR / "icons"
 DATA_DIR = PROJECT_ROOT / "data"
 
 class EnvName(Enum):
+    """
+    Nomes das variáveis de ambiente lidas por este módulo.
+
+    Attributes:
+        env_database_path: Pasta que substitui a de dados.
+        env_log_path: Pasta que substitui a de log.
+        env_config: Variável de controle; precisa valer 1 para as outras
+            duas serem usadas.
+    """
+
     env_database_path = "BATCH_CONTROL_DB"
     env_log_path = "BATCH_CONTROL_LOG"
     env_config = "BATCH_CONFIG"
@@ -188,12 +208,39 @@ def icon_path(icon_file_name: str) -> Path:
     return ICONS_DIR / icon_file_name
 
 def env_path() -> Path:
+    """
+    Retorna o caminho esperado do arquivo ``.env``.
+
+    Em desenvolvimento o arquivo fica na raiz do repositório. No
+    executável fica na raiz do bundle. A existência não é verificada.
+
+    Returns:
+        Path: Caminho para o ``.env``.
+    """
     if _is_frozen():
         return _bundle_root() / ".env"
     else:
         return PROJECT_ROOT / ".env"
 
 def _normalize_path(path: str, env_name: str) -> Path:
+    """
+    Valida e normaliza o caminho de pasta informado em uma variável.
+
+    Remove espaços das pontas e expande ``~``. A pasta precisa existir:
+    ela não é criada aqui.
+
+    Args:
+        path: Valor lido da variável de ambiente.
+        env_name: Nome da variável, citado nas mensagens de erro.
+
+    Returns:
+        Path: Caminho absoluto de uma pasta existente.
+
+    Raises:
+        BootloaderError: Se o valor estiver em branco, se ``~`` não puder
+            ser expandido, se o caminho for relativo ou se não for uma
+            pasta existente.
+    """
 
     if path.strip():
         normalized = Path(path.strip())
@@ -225,6 +272,23 @@ def _normalize_path(path: str, env_name: str) -> Path:
 
 
 def _replace_path(current_path: BatchControlPath) -> BatchControlPath:
+    """
+    Troca as pastas de dados e de log pelas variáveis de ambiente.
+
+    Lê ``BATCH_CONTROL_DB`` e ``BATCH_CONTROL_LOG``. Variável ausente ou
+    vazia mantém a pasta atual. ``root`` nunca muda.
+
+    Args:
+        current_path: Caminhos usados como base.
+
+    Returns:
+        BatchControlPath: Cópia com as trocas, ou o próprio
+            ``current_path`` se nenhuma variável estiver preenchida.
+
+    Raises:
+        BootloaderError: Se algum caminho for recusado por
+            ``_normalize_path``.
+    """
     database_path = getenv(
         EnvName.env_database_path.value, 
         None)
@@ -256,15 +320,35 @@ def _replace_path(current_path: BatchControlPath) -> BatchControlPath:
     return new_paths
 
 def _build_paths() -> BatchControlPath:
-    run_context = batch_mode()
+    """
+    Escolhe os caminhos padrão conforme o modo de execução.
 
-    if run_context.mode == BatchMode.PROD_MODE:
-        path = get_path_prod_mode()
-    else:
-        path = get_path_dev_mode()
-    return path
+    Não lê variáveis de configuração; as trocas de pasta são feitas por
+    ``have_env_file``.
+
+    Returns:
+        BatchControlPath: Caminhos de produção ou de desenvolvimento.
+    """
+    if detect_run_mode() is BatchMode.PROD_MODE:
+        return get_path_prod_mode()
+    return get_path_dev_mode()
+
 
 def _value_is_valid(value: str) -> bool:
+    """
+    Valida o valor de ``BATCH_CONFIG``.
+
+    Args:
+        value: Texto lido da variável.
+
+    Returns:
+        bool: Sempre True; valor inválido lança exceção em vez de
+            retornar False.
+
+    Raises:
+        BootloaderError: Se o valor não for inteiro ou for diferente de 1,
+            inclusive ``"0"``.
+    """
     
     try:
         new_value = int(value)
@@ -283,6 +367,25 @@ def _value_is_valid(value: str) -> bool:
 
 
 def have_env_file(current_path: BatchControlPath):
+    """
+    Carrega o ``.env`` e aplica as pastas configuradas nele.
+
+    Variáveis já definidas no ambiente têm prioridade sobre as do arquivo.
+    A falta do arquivo não gera erro por si só: o que é exigido é a
+    variável ``BATCH_CONFIG``, venha ela do arquivo ou do ambiente.
+
+    Args:
+        current_path: Caminhos padrão que podem ser substituídos.
+
+    Returns:
+        BatchControlPath: Caminhos após as trocas. São iguais aos recebidos
+            quando nenhuma pasta foi informada.
+
+    Raises:
+        BootloaderError: Se ``BATCH_CONFIG`` não existir ou não valer 1
+            (``"0"`` também é recusado), ou se uma pasta informada for
+            inválida.
+    """
     load_dotenv(str(env_path()))
 
     value_env_config = getenv(
@@ -307,5 +410,14 @@ def have_env_file(current_path: BatchControlPath):
         
 
 @lru_cache(maxsize=1)
-def get_path():
+def get_path() -> BatchControlPath:
+    """
+    Retorna os caminhos padrão da execução atual.
+
+    O resultado fica em cache: mudanças posteriores no ambiente só valem
+    depois de ``get_path.cache_clear()``.
+
+    Returns:
+        BatchControlPath: Caminhos montados por ``_build_paths``.
+    """
     return _build_paths()

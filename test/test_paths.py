@@ -27,6 +27,7 @@ from src.paths import (
     get_path,
     get_path_dev_mode,
     get_path_prod_mode,
+    have_env_file,
     icon_path,
     prepare_environment,
 )
@@ -140,7 +141,7 @@ class TestEnvOverrideSuccess:
     def test_config_on_without_path_vars_keeps_defaults(self, isolated_paths, monkeypatch):
         monkeypatch.setenv("BATCH_CONFIG", "1")
 
-        result = _build_paths()
+        result = have_env_file(_build_paths())
 
         assert result == _dev_defaults()
 
@@ -150,7 +151,7 @@ class TestEnvOverrideSuccess:
         monkeypatch.setenv("BATCH_CONFIG", "1")
         monkeypatch.setenv("BATCH_CONTROL_DB", str(custom_db))
 
-        result = _build_paths()
+        result = have_env_file(_build_paths())
 
         assert result.root == PROJECT_ROOT
         assert result.data_base == custom_db
@@ -162,7 +163,7 @@ class TestEnvOverrideSuccess:
         monkeypatch.setenv("BATCH_CONFIG", "1")
         monkeypatch.setenv("BATCH_CONTROL_LOG", str(custom_log))
 
-        result = _build_paths()
+        result = have_env_file(_build_paths())
 
         assert result.root == PROJECT_ROOT
         assert result.data_base == DATA_DIR
@@ -177,7 +178,7 @@ class TestEnvOverrideSuccess:
         monkeypatch.setenv("BATCH_CONTROL_DB", str(custom_db))
         monkeypatch.setenv("BATCH_CONTROL_LOG", str(custom_log))
 
-        result = _build_paths()
+        result = have_env_file(_build_paths())
 
         assert result == BatchControlPath(
             root=PROJECT_ROOT,
@@ -196,7 +197,7 @@ class TestEnvOverrideSuccess:
         monkeypatch.setenv("BATCH_CONFIG", "1")
         monkeypatch.setenv("BATCH_CONTROL_DB", str(custom_db))
 
-        result = _build_paths()
+        result = have_env_file(_build_paths())
         expected = _prod_defaults(tmp_path / "xdg")
 
         assert result.root == expected.root
@@ -210,7 +211,7 @@ class TestEnvOverrideSuccess:
         monkeypatch.setenv("BATCH_CONTROL_DB", str(custom_db))
         monkeypatch.setenv("BATCH_CONTROL_LOG", "")
 
-        result = _build_paths()
+        result = have_env_file(_build_paths())
 
         assert result.data_base == custom_db
         assert result.log == PROJECT_ROOT / "log"
@@ -224,7 +225,7 @@ class TestEnvOverrideSuccess:
             encoding="utf-8",
         )
 
-        result = _build_paths()
+        result = have_env_file(_build_paths())
 
         assert result.data_base == custom_db
         assert result.log == PROJECT_ROOT / "log"
@@ -235,7 +236,7 @@ class TestEnvOverrideSuccess:
         monkeypatch.setenv("BATCH_CONFIG", "1")
         monkeypatch.setenv("BATCH_CONTROL_DB", f"  {custom_db}  ")
 
-        result = _build_paths()
+        result = have_env_file(_build_paths())
 
         assert result.data_base == custom_db
 
@@ -246,7 +247,7 @@ class TestEnvOverrideSuccess:
         monkeypatch.setenv("BATCH_CONFIG", "1")
         monkeypatch.setenv("BATCH_CONTROL_DB", "~/db_home")
 
-        result = _build_paths()
+        result = have_env_file(_build_paths())
 
         assert result.data_base == home_db
 
@@ -257,14 +258,14 @@ class TestEnvOverrideErrors:
         monkeypatch.setenv("BATCH_CONTROL_DB", "test_batch_control.db")
 
         with pytest.raises(BootloaderError, match="deve ser um caminho absoluto"):
-            _build_paths()
+            have_env_file(_build_paths())
 
     def test_whitespace_database_path_raises(self, isolated_paths, monkeypatch):
         monkeypatch.setenv("BATCH_CONFIG", "1")
         monkeypatch.setenv("BATCH_CONTROL_DB", "   ")
 
         with pytest.raises(BootloaderError, match="caminho válido"):
-            _build_paths()
+            have_env_file(_build_paths())
 
     def test_missing_database_dir_raises(self, isolated_paths, monkeypatch, tmp_path):
         missing = tmp_path / "nao_existe"
@@ -272,7 +273,7 @@ class TestEnvOverrideErrors:
         monkeypatch.setenv("BATCH_CONTROL_DB", str(missing))
 
         with pytest.raises(BootloaderError, match="deve ser um diretório válido"):
-            _build_paths()
+            have_env_file(_build_paths())
 
     def test_database_path_that_is_a_file_raises(
         self, isolated_paths, monkeypatch, tmp_path
@@ -283,14 +284,14 @@ class TestEnvOverrideErrors:
         monkeypatch.setenv("BATCH_CONTROL_DB", str(db_file))
 
         with pytest.raises(BootloaderError, match="deve ser um diretório válido"):
-            _build_paths()
+            have_env_file(_build_paths())
 
     def test_relative_log_path_raises(self, isolated_paths, monkeypatch):
         monkeypatch.setenv("BATCH_CONFIG", "1")
         monkeypatch.setenv("BATCH_CONTROL_LOG", "log")
 
         with pytest.raises(BootloaderError, match="BATCH_CONTROL_LOG deve ser um caminho absoluto"):
-            _build_paths()
+            have_env_file(_build_paths())
 
     def test_valid_db_and_invalid_log_raises_on_log(
         self, isolated_paths, monkeypatch, tmp_path
@@ -302,13 +303,7 @@ class TestEnvOverrideErrors:
         monkeypatch.setenv("BATCH_CONTROL_LOG", "log-relativo")
 
         with pytest.raises(BootloaderError, match="BATCH_CONTROL_LOG"):
-            _build_paths()
-
-    def test_invalid_batch_config_raises_value_error(self, isolated_paths, monkeypatch):
-        monkeypatch.setenv("BATCH_CONFIG", "sim")
-
-        with pytest.raises(ValueError):
-            _build_paths()
+            have_env_file(_build_paths())
 
 
 class TestNormalizeAndReplace:
@@ -362,50 +357,27 @@ class TestEnvPathAndCache:
     def test_get_path_rebuilds_after_cache_clear(
         self, isolated_paths, monkeypatch, tmp_path
     ):
-        get_path()
-        custom_db = tmp_path / "depois"
-        custom_db.mkdir()
-        monkeypatch.setenv("BATCH_CONFIG", "1")
-        monkeypatch.setenv("BATCH_CONTROL_DB", str(custom_db))
+        assert get_path() == _dev_defaults()
+        monkeypatch.setattr(sys, "frozen", True, raising=False)
+        monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
         get_path.cache_clear()
 
-        rebuilt = get_path()
-
-        assert rebuilt.data_base == custom_db
-
-
-class TestCurrentRepositoryEnv:
-    def test_real_dotenv_current_values_fail_because_db_is_relative(self, monkeypatch):
-        """O ``.env`` do repositório liga BATCH_CONFIG e informa um nome relativo."""
-        saved = {key: os.environ.get(key) for key in ENV_KEYS}
-        for key in ENV_KEYS:
-            monkeypatch.delenv(key, raising=False)
-        get_path.cache_clear()
-        try:
-            with pytest.raises(BootloaderError, match="caminho absoluto"):
-                _build_paths()
-        finally:
-            get_path.cache_clear()
-            for key, value in saved.items():
-                if value is None:
-                    os.environ.pop(key, None)
-                else:
-                    os.environ[key] = value
+        assert get_path() == _prod_defaults(tmp_path / "xdg")
 
 
 class TestBatchConfigContract:
-    def test_batch_config_two_should_not_enable_override(
-        self, isolated_paths, monkeypatch, tmp_path
+    @pytest.mark.parametrize("value", ["0", "2", "sim", "", "   "])
+    def test_value_other_than_one_raises(
+        self, isolated_paths, monkeypatch, tmp_path, value
     ):
-        """A docstring de file_env diz que só o valor 1 ativa a configuração."""
+        """Só o valor 1 é aceito; qualquer outro lança BootloaderError."""
         custom_db = tmp_path / "custom_db"
         custom_db.mkdir()
-        monkeypatch.setenv("BATCH_CONFIG", "2")
+        monkeypatch.setenv("BATCH_CONFIG", value)
         monkeypatch.setenv("BATCH_CONTROL_DB", str(custom_db))
 
-        result = _build_paths()
-
-        assert result == _dev_defaults()
+        with pytest.raises(BootloaderError, match="1"):
+            have_env_file(_build_paths())
 
 
 @pytest.fixture
